@@ -205,7 +205,7 @@ footer a{color:var(--ink)}
         <dt>F</dt><dd>Call an artillery strike on the enemy</dd>
         <dt>V</dt><dd>Jump in your M4 Sherman. W S drive, A D turn, the mouse aims the turret. Left click fires the 75 mm, right click or Shift the machine gun. Run over infantry. V again to climb out.</dd>
         <dt>H</dt><dd>Fly a helicopter gunship. W A S D fly, Space climbs, C descends, E boosts, the mouse steers. Left click chain gun, right click or Shift rockets. H again to land.</dd>
-        <dt>B</dt><dd>Fly a B-2 Spirit over the city. The mouse steers and climbs, A D turn, W S throttle. Left click drops bombs where the red ring is on the ground. 30 bombs per city. B again to return to your window.</dd>
+        <dt>B</dt><dd>Fly a B-2 Spirit over the city. The mouse steers and climbs, A D turn, W S throttle. Left click drops bombs where the red ring is on the ground. Hold right click or Shift for the bombsight, looking down from the bomb bay at the ring. 30 bombs per city. B again to return to your window.</dd>
         <dt>Esc</dt><dd>Pause</dd>
       </dl>
       <p class="small">Phones and tablets get a move stick, drag-to-look and fire buttons. Turn the device sideways and use Full screen.</p>
@@ -364,8 +364,8 @@ function build(i){
  const sun=new T.DirectionalLight(C.sun,C.light*.8);sun.position.set(-40,60,-80);world.add(sun);
  W.flash=new T.PointLight(0xffaa55,0,40);world.add(W.flash);
  W.muzzleL=new T.PointLight(0xffcc77,0,12);world.add(W.muzzleL);
- const gm=ownMat({map:asphalt.clone()});gm.map.needsUpdate=true;gm.map.repeat.set(10,70);
- ground=new T.Mesh(new T.PlaneGeometry(120,560),gm);ground.geometry.userData.own=1;ground.rotation.x=-Math.PI/2;ground.position.set(0,0,-120);ground.userData.ground=1;world.add(ground);
+ const gm=ownMat({map:asphalt.clone()});gm.map.needsUpdate=true;gm.map.repeat.set(50,90);
+ ground=new T.Mesh(new T.PlaneGeometry(600,720),gm);ground.geometry.userData.own=1;ground.rotation.x=-Math.PI/2;ground.position.set(0,0,-120);ground.userData.ground=1;world.add(ground);
  for(const s of[-1,1])mesh(BOX(2,.16,520),LAM(0x6a645a),s*13,.08,-120,world);
  const dm=LAM(0xb8b090);for(let z=14;z>-260;z-=9){const d=mesh(GEO('dash',()=>new T.PlaneGeometry(.18,3)),dm,0,.02,z,world);d.rotation.x=-Math.PI/2}
  for(const x of[-4,-2.6,2.6,4]){const rl=mesh(GEO('rail',()=>new T.PlaneGeometry(.08,520)),LAM(0x7a7a78),x,.015,-120,world);rl.rotation.x=-Math.PI/2}
@@ -378,6 +378,9 @@ function build(i){
   for(let k=0;k<3;k++){if(sr()<.6){const hh=SR(1.5,5),bk=new T.Mesh(new T.BoxGeometry(SR(2,dep*.6),hh,SR(2,len*.4)),LAM(C.bld[0]));bk.geometry.userData.own=1;bk.position.set(s*(14+SR(1,dep-2)),h+hh/2-.5,z-SR(2,len-2));world.add(bk)}}
   if(burn&&W.fires.length<6)W.fires.push(V(s*14.2,SR(2,h-2),z-len/2));
   z-=len+(sr()<.3?SR(2,5):0)}}
+ {const fm=texN.slice(0,3).map(tx=>{const t=tx.clone();t.needsUpdate=true;t.repeat.set(5,6);return ownMat({map:t})}),ug=GEO('ubox',()=>new T.BoxGeometry(1,1,1));
+  for(const s of[-1,1])for(let x=34;x<240;x+=SR(26,36))for(let z=30;z>-300;z-=SR(30,44)){if(sr()<.12)continue;const w=SR(14,22),d=SR(18,28),h=SR(8,34)*(x<90?1:.75);
+   const b=new T.Mesh(ug,fm[Math.floor(SR(0,3))]);b.scale.set(w,h,d);b.position.set(s*(x+w/2),h/2,z-d/2);world.add(b)}}
  for(const tx of texN.concat([texF]))tx.dispose();
  const sil=new T.MeshBasicMaterial({color:C.sil,fog:false});sil.userData.own=1;
  const L=(geo,x,y,z,ry=0)=>{const m=new T.Mesh(geo,sil);m.position.set(x,y,z);m.rotation.y=ry;geo.userData.own=1;world.add(m);return m};
@@ -850,7 +853,7 @@ function enterVeh(type){
  if(vehDead[type]){feed('Your '+VEH[type].name+' was knocked out. No more this city.',1);return}
  const hp=vehHp[type]||VEH[type].hp;let v;
  if(type==='tank'){const t=makeTank(true);t.g.position.set(clamp(P.pos.x,-6,6),0,-9);scene.add(t.g);v={type,g:t.g,tur:t.tur,mt:t.mt,fl:t.fl,mats:t.mats,sp:0,box:addBox(t.g.position.x,-9,3.6,6.4,2.6)}}
- else if(type==='b2'){if(b2Bombs<=0){feed('The B-2 is out of bombs this city');return}const g=makeB2();g.position.set(0,90,140);scene.add(g);
+ else if(type==='b2'){if(b2Bombs<=0){feed('The B-2 is out of bombs this city');return}const g=makeB2();g.position.set(0,60,140);scene.add(g);
   const mk=new T.Mesh(GEO('bsight',()=>new T.RingGeometry(3,4.2,32)),GEO('bsm',()=>new T.MeshBasicMaterial({color:0xff4030,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})));mk.rotation.x=-Math.PI/2;scene.add(mk);vehObjs.push(mk);
   v={type,g,mark:mk,fl:new T.Object3D(),spd:72,hd:0,pt:-.05,yr:0,warn:0}}
  else{const h=makeHeli(true);h.g.position.set(clamp(P.pos.x,-6,6),3,-8);scene.add(h.g);v={type,g:h.g,rotor:h.rotor,trotor:h.trotor,mr:h.mr,mtr:h.mtr,mats:h.mats,fl:h.fl,vel:V(),rk:0,rkN:16,rkT:0}}
@@ -858,7 +861,7 @@ function enterVeh(type){
  P.yaw=0;P.pitch=type==='tank'?-.08:type==='b2'?-.05:-.2;P.recoil=0;P.crouch=false;P.vy=0;ads=0;rel=0;trig=false;aimHeld=false;
  SND.reload();tone(type==='tank'?60:type==='b2'?46:90,.8,.15,'sawtooth',type==='tank'?45:type==='b2'?38:140);
  feed(type==='tank'?'Mounted up: M4 Sherman':type==='b2'?'B-2 Spirit on station. Bombs: '+b2Bombs:'Gunship airborne',1);
- hint(type==='tank'?'W S drive · A D turn · mouse aims the turret · left click 75 mm · right click or Shift machine gun · V climb out':type==='b2'?'Mouse steers and climbs · A D turn · W S throttle · left click drops bombs on the red ring · B to return':'W A S D fly · Space climb · C descend · mouse steers · left click chain gun · right click or Shift rockets · H land');
+ hint(type==='tank'?'W S drive · A D turn · mouse aims the turret · left click 75 mm · right click or Shift machine gun · V climb out':type==='b2'?'Mouse steers and climbs · A D turn · W S throttle · left click drops bombs on the red ring · hold right click or Shift for the bombsight · B to return':'W A S D fly · Space climb · C descend · mouse steers · left click chain gun · right click or Shift rockets · H land');
 }
 function exitVeh(destroyed){
  const v=veh;if(!v)return;veh=null;
@@ -892,7 +895,7 @@ function vehPrimary(){
  else{v.cd=.075;const r=vehRay(.014),pt=vehHit(r,45);v.g.updateMatrixWorld();tracer(v.g.localToWorld(v.fl.position.clone()),pt,0xffe2a0);v.flash=.05;SND.w2();P.recoil+=.004}
 }
 function vehSecondary(){
- const v=veh;if(!v||G.state!=='play')return;
+ const v=veh;if(!v||G.state!=='play'||v.type==='b2')return;
  if(v.type==='tank'){if(v.mg>0)return;v.mg=.1;const r=vehRay(.02),pt=vehHit(r,32);v.g.updateMatrixWorld();tracer(v.tur.localToWorld(V(.4,.3,-1.8)),pt,0xffe2a0);SND.w2()}
  else{if(v.mg>0||v.rkN<=0)return;v.mg=.35;v.rkN--;const r=vehRay(.006),end=r?r.h.point:ray.ray.origin.clone().addScaledVector(ray.ray.direction,300);v.g.updateMatrixWorld();const mz=v.g.localToWorld(V(v.rkN%2?-1.6:1.6,-.4,-1));
   pshells.push({p:mz.clone(),d:end.clone().sub(mz).normalize(),left:mz.distanceTo(end),sp:120,r:5,dmg:230,tank:320,rocket:1});SND.thump();noise(.5,900,.4);puff(mz,0xd0c8b8,.5,1.2,.5,V(),.6)}
@@ -929,11 +932,11 @@ function updVeh(dt){
 }
 function updB2Flight(v,g,dt,f,st){
  v.spd=clamp(v.spd+f*30*dt,45,110);P.yaw-=st*dt*.7;P.pitch=clamp(P.pitch,-.6,.5);
- const x=g.position.x,z=g.position.z,out=Math.abs(x)>70||z>160||z<-400;
+ const x=g.position.x,z=g.position.z,out=Math.abs(x)>150||z>160||z<-400;
  if(out){const want=Math.atan2(x,130+z),d=((want-P.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;P.yaw+=clamp(d,-dt*.9,dt*.9);if(v.warn<=0){v.warn=6;feed('Turning back over the city')}}v.warn-=dt;
  const dh=((P.yaw-v.hd)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI,turn=clamp(dh,-dt*.9,dt*.9);v.hd+=turn;v.yr+=(turn/dt-v.yr)*Math.min(1,dt*3);v.pt+=clamp(P.pitch-v.pt,-dt*.5,dt*.5);
  v.vel=V(-Math.sin(v.hd)*Math.cos(v.pt),Math.sin(v.pt),-Math.cos(v.hd)*Math.cos(v.pt)).multiplyScalar(v.spd);g.position.addScaledVector(v.vel,dt);
- g.position.x=clamp(g.position.x,-95,95);g.position.z=clamp(g.position.z,-430,190);if(g.position.y<32){g.position.y=32;if(v.pt<0)v.pt*=.9}if(g.position.y>220)g.position.y=220;
+ g.position.x=clamp(g.position.x,-180,180);g.position.z=clamp(g.position.z,-430,190);if(g.position.y<30){g.position.y=30;if(v.pt<0)v.pt*=.9}if(g.position.y>220)g.position.y=220;
  g.rotation.set(v.pt,v.hd,clamp(v.yr*.9,-.75,.75));
  const y0=g.position.y-2.5,vy=v.vel.y*.9-2,t=(vy+Math.sqrt(vy*vy+40*(y0-.3)))/20;v.mark.position.set(g.position.x+v.vel.x*.9*t,.12,g.position.z+v.vel.z*.9*t);v.mark.visible=b2Bombs>0;
  P.pos.copy(g.position);P.eye=0;P.ground=false;P.moving=true;
@@ -1043,13 +1046,13 @@ function updPlayer(dt){
 const WZ_IN=8.55;const hipPos=V(.21,-.22,-.52);
 function render(dt){
  const w=WP[cur];
- cam.fov=75+(w.fov-75)*ads;cam.updateProjectionMatrix();
+ cam.fov=veh&&veh.type==='b2'?((aimHeld||keys.ShiftLeft)?32:58):75+(w.fov-75)*ads;cam.updateProjectionMatrix();
  const scoped=cur===0&&ads>.85&&G.state==='play';
  let sx=0,sy=0;
  if(scoped){const A=(keys.Space&&breath>0?.12:1)*Math.pow(.5,G.perks.steady)*.0018;sx=Math.sin(clock*.9)*A+Math.sin(clock*2.1)*A*.3;sy=Math.cos(clock*.75)*A*.7}
  const sh=P.shake*.02;
  if(veh){const pv=veh.g.position.clone().add(V(0,veh.type==='tank'?3.1:veh.type==='b2'?5:1.4,0)),pt=clamp(P.pitch+P.recoil,-1.2,.7),d=V(-Math.sin(P.yaw)*Math.cos(pt),Math.sin(pt),-Math.cos(P.yaw)*Math.cos(pt));
-  cam.position.copy(pv).addScaledVector(d,-(veh.type==='tank'?8.5:veh.type==='b2'?46:12));if(veh.type==='b2')cam.position.y+=14;cam.position.y=Math.max(cam.position.y,.7);cam.rotation.set(pt-(veh.type==='b2'?.28:0)+R(-sh,sh),P.yaw+R(-sh,sh),0)}
+  cam.position.copy(pv).addScaledVector(d,-(veh.type==='tank'?8.5:veh.type==='b2'?30:12));if(veh.type==='b2')cam.position.y+=9;cam.position.y=Math.max(cam.position.y,.7);cam.rotation.set(pt-(veh.type==='b2'?.28:0)+R(-sh,sh),P.yaw+R(-sh,sh),0);const zm=veh.type==='b2'&&(aimHeld||keys.ShiftLeft)&&veh.mark;if(veh.type==='b2')veh.g.visible=!zm;if(zm){cam.position.copy(veh.g.position).add(V(0,-3,0));cam.lookAt(veh.mark.position)}}
  else{cam.position.set(P.pos.x,P.pos.y+P.eye+(P.moving&&P.ground?Math.abs(Math.sin(P.walk))*.04:0),P.pos.z);
  cam.rotation.set(clamp(P.pitch+P.recoil+sy,-1.5,1.5)+R(-sh,sh),P.yaw+sx+R(-sh,sh),0)}
  if(W.sky)W.sky.position.copy(cam.position);if(W.stars)W.stars.position.copy(cam.position);
