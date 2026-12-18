@@ -205,7 +205,7 @@ footer a{color:var(--ink)}
         <dt>F</dt><dd>Call an artillery strike on the enemy</dd>
         <dt>V</dt><dd>Jump in your M4 Sherman. W S drive, A D turn, the mouse aims the turret. Left click fires the 75 mm, right click or Shift the machine gun. Run over infantry. V again to climb out.</dd>
         <dt>H</dt><dd>Fly a helicopter gunship. W A S D fly, Space climbs, C descends, E boosts, the mouse steers. Left click chain gun, right click or Shift rockets. H again to land.</dd>
-        <dt>B</dt><dd>Fly a B-2 Spirit over the city. The mouse steers and climbs, A D turn, W S throttle. Left click drops bombs where the red ring is on the ground. Hold right click or Shift for the bombsight, looking down from the bomb bay at the ring. 30 bombs per city. B again to return to your window.</dd>
+        <dt>B</dt><dd>Fly a B-2 Spirit over the city. German flak and machine guns shoot at it, so keep moving. The mouse steers and climbs, A D turn, W S throttle. Left click drops bombs where the red ring is on the ground. Hold right click or Shift for the bombsight, looking down from the bomb bay at the ring. 30 bombs per city. B again to return to your window.</dd>
         <dt>Esc</dt><dd>Pause</dd>
       </dl>
       <p class="small">Phones and tablets get a move stick, drag-to-look and fire buttons. Turn the device sideways and use Full screen.</p>
@@ -913,7 +913,7 @@ function updVeh(dt){
   P.pos.set(g.position.x,0,g.position.z);P.eye=2;P.ground=true;P.moving=Math.abs(v.sp)>.5;
   if(Math.abs(v.sp)>.3){v.stepT=(v.stepT||0)-dt;if(v.stepT<=0){v.stepT=.32;noise(.25,180,.12)}}
  }else if(v.type==='b2'){
-  updB2Flight(v,g,dt,f,st);
+  updB2Flight(v,g,dt,f,st);b2Flak(v,dt);
  }else{
   const up=(keys.Space?1:0)-((keys.KeyC||keys.ControlLeft)?1:0),fw=V(-Math.sin(P.yaw),0,-Math.cos(P.yaw)),rt=V(Math.cos(P.yaw),0,-Math.sin(P.yaw)),boost=keys.KeyE?1.6:1;
   const tv=fw.clone().multiplyScalar(f*16*boost).addScaledVector(rt,st*12);tv.y=up*8;v.vel.lerp(tv,Math.min(1,dt*1.8));g.position.addScaledVector(v.vel,dt);
@@ -941,6 +941,22 @@ function updB2Flight(v,g,dt,f,st){
  const y0=g.position.y-2.5,vy=v.vel.y*.9-2,t=(vy+Math.sqrt(vy*vy+40*(y0-.3)))/20;v.mark.position.set(g.position.x+v.vel.x*.9*t,.12,g.position.z+v.vel.z*.9*t);v.mark.visible=b2Bombs>0;
  P.pos.copy(g.position);P.eye=0;P.ground=false;P.moving=true;
  v.stepT=(v.stepT||0)-dt;if(v.stepT<=0){v.stepT=.5;noise(.6,160,.07)}
+}
+function b2Hit(v,n){v.hp-=n;P.lastHit=clock;P.shake=Math.max(P.shake,.18);noise(.12,1400,.18);$('vig').style.opacity=Math.min(.5,.15+n/80);if(v.hp<=0)exitVeh(true)}
+function b2Flak(v,dt){
+ const live=enemies.filter(e=>!e.dead&&!e.ride);if(!live.length)return;
+ const ci=G.city,g=v.g;
+ v.flakT=(v.flakT||1.5)-dt;
+ if(v.flakT<=0){v.flakT=clamp(1.1-live.length*.04-ci*.08,.28,1.1);
+  const lead=R(0,.7),sp=clamp(16-ci*1.5-live.length*.15,7,16),p=g.position.clone().addScaledVector(v.vel,lead).add(V(R(-1,1)*sp,R(-.6,1)*sp*.6,R(-1,1)*sp));
+  puff(p,0xffb050,1.6,3,.15,V(),1,true);puff(p,0x161616,2.5,5,2.6,V(R(-1,1),.5,R(-1,1)),.85);puff(p,0x2a2a2a,1.5,3,1.8,V(),.7);
+  const d=p.distanceTo(g.position);noise(.45,clamp(900-d*10,300,900),clamp(.4-d/200,.08,.4));if(d<10)b2Hit(v,(26+ci*4)*(1-d/10));
+  if(!v.flakWarn){v.flakWarn=1;feed('Flak! The Germans are shooting at the B-2',1)}}
+ v.mgT=(v.mgT||1)-dt;
+ if(v.mgT<=0){v.mgT=clamp(.5-live.length*.02,.12,.5);const e=live[Math.floor(Math.random()*live.length)];if(e.kind==='heli')return;
+  const from=e.g.position.clone().add(V(0,e.kind==='tank'?2.4:1.5,0)),to=g.position.clone().addScaledVector(v.vel,.25),h=Math.random()<.22+ci*.03;
+  tracer(from,h?to:to.clone().add(V(R(-12,12),R(-6,8),R(-12,12))),0xffa050);if(h)b2Hit(v,4+ci)}
+ if(v.hp<v.max*.5&&Math.random()<dt*8)puff(g.position.clone().add(V(R(-10,10),0,R(2,6))),0x222222,1.5,3,2.5,V(0,1,0),.7);
 }
 function vehDamage(n,from){
  const v=veh;v.hp-=n*(v.type==='tank'?.3:v.type==='b2'?.12:.6);P.lastHit=clock;P.shake=Math.max(P.shake,.2);noise(.15,v.type==='tank'?2200:900,.3);
