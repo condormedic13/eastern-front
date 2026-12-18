@@ -205,7 +205,7 @@ footer a{color:var(--ink)}
         <dt>F</dt><dd>Call an artillery strike on the enemy</dd>
         <dt>V</dt><dd>Jump in your M4 Sherman. W S drive, A D turn, the mouse aims the turret. Left click fires the 75 mm, right click or Shift the machine gun. Run over infantry. V again to climb out.</dd>
         <dt>H</dt><dd>Fly a helicopter gunship. W A S D fly, Space climbs, C descends, E boosts, the mouse steers. Left click chain gun, right click or Shift rockets. H again to land.</dd>
-        <dt>B</dt><dd>Call a B-2 Spirit to carpet-bomb the street, once per city</dd>
+        <dt>B</dt><dd>Fly a B-2 Spirit over the city. The mouse steers and climbs, A D turn, W S throttle. Left click drops bombs where the red ring is on the ground. 30 bombs per city. B again to return to your window.</dd>
         <dt>Esc</dt><dd>Pause</dd>
       </dl>
       <p class="small">Phones and tablets get a move stick, drag-to-look and fire buttons. Turn the device sideways and use Full screen.</p>
@@ -344,7 +344,7 @@ let solids=[],boxes=[],covers=[],hitMeshes=[],shootables=[],shootDirty=true;
 let world=null,ground=null;
 let clock=0,queue=[],qT=0,overrun=0,nadeN=2,artN=1,cur=0,prevW=1,mag=[5,8,30,7],res=[30,80,240,Infinity],cd=0,rel=0,relW=0,swapT=0,ads=0,aimHeld=false,trig=false,breath=1,crateCd=0,ckills=0,cheads=0,cityScore=0,cityKills=0,cityHeads=0,clearT=0,hitmT=0;
 const keys={};
-let veh=null,vehHp={},vehDead={},vehObjs=[],b2=null,b2N=1,bombs=[],pshells=[];
+let veh=null,vehHp={},vehDead={},vehObjs=[],b2=null,b2N=1,b2Bombs=30,bombs=[],pshells=[];
 
 /* world */
 function disposeWorld(){if(!world)return;scene.remove(world);world.traverse(o=>{if(o.material&&o.material.userData.own){if(o.material.map)o.material.map.dispose();o.material.dispose()}if(o.geometry&&o.geometry.userData.own)o.geometry.dispose()})}
@@ -840,27 +840,33 @@ function updHeli(e,dt){
 }
 
 /* player vehicles */
-const VEH={tank:{name:'M4 Sherman',hp:800},heli:{name:'Gunship',hp:450}};
+const VEH={tank:{name:'M4 Sherman',hp:800},heli:{name:'Gunship',hp:450},b2:{name:'B-2 Spirit',hp:1000}};
+const VKEY={tank:'V',heli:'H',b2:'B'};
+function makeB2(){let g;if(MD.b2){g=MD.b2.clone(true);g.scale.setScalar(4.5)}else{g=new T.Group();const sh=new T.Shape();const pts=[[0,-10.5],[26,4.5],[17,10],[11,6],[5.5,10.5],[0,7],[-5.5,10.5],[-11,6],[-17,10],[-26,4.5]];sh.moveTo(...pts[0]);for(const q of pts.slice(1))sh.lineTo(...q);
+  const m=new T.Mesh(GEO('b2w',()=>new T.ExtrudeGeometry(sh,{depth:.8,bevelEnabled:false})),LAM(0x2b2e33));m.rotation.x=Math.PI/2;g.add(m)}g.rotation.order='YXZ';return g}
 function enterVeh(type){
  if(G.state!=='play')return;
  if(veh){const was=veh.type;exitVeh();if(was===type)return}
  if(vehDead[type]){feed('Your '+VEH[type].name+' was knocked out. No more this city.',1);return}
  const hp=vehHp[type]||VEH[type].hp;let v;
  if(type==='tank'){const t=makeTank(true);t.g.position.set(clamp(P.pos.x,-6,6),0,-9);scene.add(t.g);v={type,g:t.g,tur:t.tur,mt:t.mt,fl:t.fl,mats:t.mats,sp:0,box:addBox(t.g.position.x,-9,3.6,6.4,2.6)}}
+ else if(type==='b2'){if(b2Bombs<=0){feed('The B-2 is out of bombs this city');return}const g=makeB2();g.position.set(0,90,140);scene.add(g);
+  const mk=new T.Mesh(GEO('bsight',()=>new T.RingGeometry(3,4.2,32)),GEO('bsm',()=>new T.MeshBasicMaterial({color:0xff4030,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})));mk.rotation.x=-Math.PI/2;scene.add(mk);vehObjs.push(mk);
+  v={type,g,mark:mk,fl:new T.Object3D(),spd:72,hd:0,pt:-.05,yr:0,warn:0}}
  else{const h=makeHeli(true);h.g.position.set(clamp(P.pos.x,-6,6),3,-8);scene.add(h.g);v={type,g:h.g,rotor:h.rotor,trotor:h.trotor,mr:h.mr,mtr:h.mtr,mats:h.mats,fl:h.fl,vel:V(),rk:0,rkN:16,rkT:0}}
  Object.assign(v,{hp,max:VEH[type].hp,cd:0,mg:0,flash:0,saved:P.pos.clone()});veh=v;vehObjs.push(v.g);
- P.yaw=0;P.pitch=type==='tank'?-.08:-.2;P.recoil=0;P.crouch=false;P.vy=0;ads=0;rel=0;trig=false;aimHeld=false;
- SND.reload();tone(type==='tank'?60:90,.8,.15,'sawtooth',type==='tank'?45:140);
- feed(type==='tank'?'Mounted up: M4 Sherman':'Gunship airborne',1);
- hint(type==='tank'?'W S drive · A D turn · mouse aims the turret · left click 75 mm · right click or Shift machine gun · V climb out':'W A S D fly · Space climb · C descend · mouse steers · left click chain gun · right click or Shift rockets · H land');
+ P.yaw=0;P.pitch=type==='tank'?-.08:type==='b2'?-.05:-.2;P.recoil=0;P.crouch=false;P.vy=0;ads=0;rel=0;trig=false;aimHeld=false;
+ SND.reload();tone(type==='tank'?60:type==='b2'?46:90,.8,.15,'sawtooth',type==='tank'?45:type==='b2'?38:140);
+ feed(type==='tank'?'Mounted up: M4 Sherman':type==='b2'?'B-2 Spirit on station. Bombs: '+b2Bombs:'Gunship airborne',1);
+ hint(type==='tank'?'W S drive · A D turn · mouse aims the turret · left click 75 mm · right click or Shift machine gun · V climb out':type==='b2'?'Mouse steers and climbs · A D turn · W S throttle · left click drops bombs on the red ring · B to return':'W A S D fly · Space climb · C descend · mouse steers · left click chain gun · right click or Shift rockets · H land');
 }
 function exitVeh(destroyed){
  const v=veh;if(!v)return;veh=null;
- if(v.box)boxes=boxes.filter(b=>b!==v.box);
+ if(v.box)boxes=boxes.filter(b=>b!==v.box);if(v.mark)scene.remove(v.mark);
  if(destroyed){vehDead[v.type]=1;
   if(v.type==='tank'){for(const m of v.mats){m.color.setHex(0x222220);m.emissive.setHex(0)}if(v.mt)v.mt.rotation.z=-.25;explode(v.g.position.clone().add(V(0,1.5,0)),5,0,{vis:7});W.emit.push({p:v.g.position.clone().add(V(0,2.4,0)),t:0,big:1,tank:1})}
   else{explode(v.g.position.clone(),6,0,{vis:8});scene.remove(v.g)}
-  G.hp-=30;P.lastHit=clock;feed(v.type==='tank'?'Your Sherman is knocked out! Back to the window':'Your gunship is going down! Back to the window',1)}
+  G.hp-=30;P.lastHit=clock;feed(v.type==='tank'?'Your Sherman is knocked out! Back to the window':v.type==='b2'?'The B-2 is hit and turning for home! Back to the window':'Your gunship is going down! Back to the window',1)}
  else{vehHp[v.type]=v.hp;scene.remove(v.g);feed('Back at the window')}
  P.pos.copy(v.saved);P.vy=0;P.crouch=false;P.pitch=0;P.yaw=0;P.recoil=0;P.eye=1.6;P.ground=true;trig=false;aimHeld=false;cd=.2;
 }
@@ -882,6 +888,7 @@ function vehPrimary(){
  const v=veh;if(!v||G.state!=='play'||v.cd>0)return;
  if(v.type==='tank'){v.cd=2.2;const r=vehRay(0),end=r?r.h.point:ray.ray.origin.clone().addScaledVector(ray.ray.direction,300);v.g.updateMatrixWorld();const mz=v.tur.localToWorld(v.fl.position.clone());
   pshells.push({p:mz.clone(),d:end.clone().sub(mz).normalize(),left:mz.distanceTo(end),sp:160,r:6,dmg:300,tank:480});v.flash=.15;SND.boom(.8);SND.w0();puff(mz,0x6a6058,1,3,1,V(0,1,0),.7);P.recoil+=.04;P.shake=Math.max(P.shake,.3)}
+ else if(v.type==='b2'){if(b2Bombs<=0){v.cd=1;feed('Bomb bay empty. Press B to return');return}v.cd=.14;b2Bombs--;const m=mesh(GEO('bomb',()=>new T.CylinderGeometry(.22,.22,1.6,8)),LAM(0x3a3a36),0,0,0,scene);m.position.copy(v.g.position).add(V(R(-2,2),-2.5,0));m.rotation.x=Math.PI/2;bombs.push({m,v:v.vel.clone().multiplyScalar(.9).add(V(0,-2,0))});vehObjs.push(m);SND.thump()}
  else{v.cd=.075;const r=vehRay(.014),pt=vehHit(r,45);v.g.updateMatrixWorld();tracer(v.g.localToWorld(v.fl.position.clone()),pt,0xffe2a0);v.flash=.05;SND.w2();P.recoil+=.004}
 }
 function vehSecondary(){
@@ -902,6 +909,8 @@ function updVeh(dt){
   if(Math.abs(v.sp)>1.5)for(const e of enemies){if(e.dead||e.kind==='tank'||e.kind==='heli'||e.g.position.y>1)continue;if(Math.hypot(e.g.position.x-g.position.x,e.g.position.z-g.position.z)<2.4)hurtEnemy(e,500,false,'veh')}
   P.pos.set(g.position.x,0,g.position.z);P.eye=2;P.ground=true;P.moving=Math.abs(v.sp)>.5;
   if(Math.abs(v.sp)>.3){v.stepT=(v.stepT||0)-dt;if(v.stepT<=0){v.stepT=.32;noise(.25,180,.12)}}
+ }else if(v.type==='b2'){
+  updB2Flight(v,g,dt,f,st);
  }else{
   const up=(keys.Space?1:0)-((keys.KeyC||keys.ControlLeft)?1:0),fw=V(-Math.sin(P.yaw),0,-Math.cos(P.yaw)),rt=V(Math.cos(P.yaw),0,-Math.sin(P.yaw)),boost=keys.KeyE?1.6:1;
   const tv=fw.clone().multiplyScalar(f*16*boost).addScaledVector(rt,st*12);tv.y=up*8;v.vel.lerp(tv,Math.min(1,dt*1.8));g.position.addScaledVector(v.vel,dt);
@@ -911,15 +920,27 @@ function updVeh(dt){
   P.pos.set(g.position.x,g.position.y,g.position.z);P.eye=.3;P.ground=false;P.moving=v.vel.length()>2;
   v.stepT=(v.stepT||0)-dt;if(v.stepT<=0){v.stepT=.11;noise(.12,240,.05)}
  }
- if(trig&&(v.type==='heli'))vehPrimary();
+ if(trig&&(v.type==='heli'||v.type==='b2'))vehPrimary();
  if(aimHeld||keys.ShiftLeft)vehSecondary();
  cd=Math.max(0,cd-dt);P.recoil*=Math.pow(.004,dt);P.shake=Math.max(0,P.shake-dt*1.5);
  if(clock-P.lastHit>4&&G.hp<maxHp())G.hp=Math.min(maxHp(),G.hp+dt*9);
  const vg=$('vig');vg.style.opacity=Math.max(0,(+vg.style.opacity||0)-dt*1.2,v.hp/v.max<.3?.35+.15*Math.sin(clock*6):0);
  setT($('hprompt'),'');
 }
+function updB2Flight(v,g,dt,f,st){
+ v.spd=clamp(v.spd+f*30*dt,45,110);P.yaw-=st*dt*.7;P.pitch=clamp(P.pitch,-.6,.5);
+ const x=g.position.x,z=g.position.z,out=Math.abs(x)>70||z>160||z<-400;
+ if(out){const want=Math.atan2(x,130+z),d=((want-P.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;P.yaw+=clamp(d,-dt*.9,dt*.9);if(v.warn<=0){v.warn=6;feed('Turning back over the city')}}v.warn-=dt;
+ const dh=((P.yaw-v.hd)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI,turn=clamp(dh,-dt*.9,dt*.9);v.hd+=turn;v.yr+=(turn/dt-v.yr)*Math.min(1,dt*3);v.pt+=clamp(P.pitch-v.pt,-dt*.5,dt*.5);
+ v.vel=V(-Math.sin(v.hd)*Math.cos(v.pt),Math.sin(v.pt),-Math.cos(v.hd)*Math.cos(v.pt)).multiplyScalar(v.spd);g.position.addScaledVector(v.vel,dt);
+ g.position.x=clamp(g.position.x,-95,95);g.position.z=clamp(g.position.z,-430,190);if(g.position.y<32){g.position.y=32;if(v.pt<0)v.pt*=.9}if(g.position.y>220)g.position.y=220;
+ g.rotation.set(v.pt,v.hd,clamp(v.yr*.9,-.75,.75));
+ const y0=g.position.y-2.5,vy=v.vel.y*.9-2,t=(vy+Math.sqrt(vy*vy+40*(y0-.3)))/20;v.mark.position.set(g.position.x+v.vel.x*.9*t,.12,g.position.z+v.vel.z*.9*t);v.mark.visible=b2Bombs>0;
+ P.pos.copy(g.position);P.eye=0;P.ground=false;P.moving=true;
+ v.stepT=(v.stepT||0)-dt;if(v.stepT<=0){v.stepT=.5;noise(.6,160,.07)}
+}
 function vehDamage(n,from){
- const v=veh;v.hp-=n*(v.type==='tank'?.3:.6);P.lastHit=clock;P.shake=Math.max(P.shake,.2);noise(.15,v.type==='tank'?2200:900,.3);
+ const v=veh;v.hp-=n*(v.type==='tank'?.3:v.type==='b2'?.12:.6);P.lastHit=clock;P.shake=Math.max(P.shake,.2);noise(.15,v.type==='tank'?2200:900,.3);
  $('vig').style.opacity=Math.min(.6,.2+n/60);
  if(v.hp<=0)exitVeh(true);
 }
@@ -1027,8 +1048,8 @@ function render(dt){
  let sx=0,sy=0;
  if(scoped){const A=(keys.Space&&breath>0?.12:1)*Math.pow(.5,G.perks.steady)*.0018;sx=Math.sin(clock*.9)*A+Math.sin(clock*2.1)*A*.3;sy=Math.cos(clock*.75)*A*.7}
  const sh=P.shake*.02;
- if(veh){const pv=veh.g.position.clone().add(V(0,veh.type==='tank'?3.1:1.4,0)),pt=clamp(P.pitch+P.recoil,-1.2,.7),d=V(-Math.sin(P.yaw)*Math.cos(pt),Math.sin(pt),-Math.cos(P.yaw)*Math.cos(pt));
-  cam.position.copy(pv).addScaledVector(d,-(veh.type==='tank'?8.5:12));cam.position.y=Math.max(cam.position.y,.7);cam.rotation.set(pt+R(-sh,sh),P.yaw+R(-sh,sh),0)}
+ if(veh){const pv=veh.g.position.clone().add(V(0,veh.type==='tank'?3.1:veh.type==='b2'?5:1.4,0)),pt=clamp(P.pitch+P.recoil,-1.2,.7),d=V(-Math.sin(P.yaw)*Math.cos(pt),Math.sin(pt),-Math.cos(P.yaw)*Math.cos(pt));
+  cam.position.copy(pv).addScaledVector(d,-(veh.type==='tank'?8.5:veh.type==='b2'?46:12));if(veh.type==='b2')cam.position.y+=14;cam.position.y=Math.max(cam.position.y,.7);cam.rotation.set(pt-(veh.type==='b2'?.28:0)+R(-sh,sh),P.yaw+R(-sh,sh),0)}
  else{cam.position.set(P.pos.x,P.pos.y+P.eye+(P.moving&&P.ground?Math.abs(Math.sin(P.walk))*.04:0),P.pos.z);
  cam.rotation.set(clamp(P.pitch+P.recoil+sy,-1.5,1.5)+R(-sh,sh),P.yaw+sx+R(-sh,sh),0)}
  if(W.sky)W.sky.position.copy(cam.position);if(W.stars)W.stars.position.copy(cam.position);
@@ -1056,9 +1077,9 @@ function render(dt){
  $('hline').style.width=((1-overrun)*100)+'%';$('hline').style.background=overrun>.6?'var(--red)':'var(--khaki)';
  const mh=maxHp();$('hhp').style.width=(Math.max(0,G.hp)/mh*100)+'%';$('hhp').style.background=G.hp/mh<.35?'var(--red)':'var(--khaki)';setT($('hhpt'),'Health '+Math.max(0,Math.ceil(G.hp)));
  if(veh){setT($('hwn'),VEH[veh.type].name+' · Armor '+Math.max(0,Math.ceil(veh.hp/veh.max*100))+'%');$('ham').style.color=veh.hp/veh.max<.3?'#ff5a4a':'#fff';
-  if(veh.type==='tank'){setT($('ham'),veh.cd>0?veh.cd.toFixed(1)+' s':'Ready');setT($('hrs'),'75 mm')}else{setT($('ham'),''+veh.rkN);setT($('hrs'),'rockets')}}
+  if(veh.type==='tank'){setT($('ham'),veh.cd>0?veh.cd.toFixed(1)+' s':'Ready');setT($('hrs'),'75 mm')}else if(veh.type==='b2'){setT($('ham'),''+b2Bombs);setT($('hrs'),'bombs')}else{setT($('ham'),''+veh.rkN);setT($('hrs'),'rockets')}}
  else{setT($('hwn'),w.name);setT($('ham'),''+mag[cur]);$('ham').style.color=mag[cur]===0?'#ff5a4a':'#fff';setT($('hrs'),'/ '+(res[cur]===Infinity?'∞':res[cur]))}
- setT($('heq'),veh?(isTouch?'Artillery '+artN+'   B-2 '+b2N:'Artillery '+artN+' (F)   B-2 '+b2N+' (B)   '+(veh.type==='tank'?'V':'H')+' to exit'):isTouch?'Grenades '+nadeN+'   Artillery '+artN+'   B-2 '+b2N:'Grenades '+nadeN+' (G)   Artillery '+artN+' (F)   B-2 '+b2N+' (B)');
+ setT($('heq'),veh?(isTouch?'Artillery '+artN:'Artillery '+artN+' (F)   '+VKEY[veh.type]+' to exit'):isTouch?'Grenades '+nadeN+'   Artillery '+artN+'   B-2 bombs '+b2Bombs:'Grenades '+nadeN+' (G)   Artillery '+artN+' (F)   B-2 '+b2Bombs+' bombs (B)');
  setT($('hrel'),veh?'':rel>0?'Reloading…':mag[cur]===0&&res[cur]<=0?'Out of ammo: switch weapons or use the crate':'');
  const tk=enemies.find(e=>e.kind==='tank'&&!e.dead);$('htank').hidden=!tk;if(tk)$('htankb').style.width=(tk.hp/tk.max*100)+'%';
 }
@@ -1087,7 +1108,7 @@ addEventListener('keydown',e=>{
  keys[e.code]=true;if(e.code==='ShiftRight')keys.ShiftLeft=true;if(e.repeat)return;
  const k=e.code;
  if(k>='Digit1'&&k<='Digit4')setWeapon(+k[5]-1);
- else if(k==='KeyV')enterVeh('tank');else if(k==='KeyH')enterVeh('heli');else if(k==='KeyB')callB2();
+ else if(k==='KeyV')enterVeh('tank');else if(k==='KeyH')enterVeh('heli');else if(k==='KeyB')enterVeh('b2');
  else if(k==='KeyR')reload();else if(k==='KeyG')throwNade();else if(k==='KeyF')callArty();else if(k==='KeyQ')setWeapon(prevW);
  else if(k==='KeyC')P.crouch=!P.crouch;else if(k==='ControlLeft')P.crouch=true;
  else if(k==='Space'&&!veh&&P.ground&&!(cur===0&&ads>.5)){P.vy=7;P.ground=false;P.crouch=false}
@@ -1108,7 +1129,7 @@ if(isTouch){
   let bid=null,bx=0,by=0;
   b.addEventListener('pointerdown',e=>{e.preventDefault();audio();bid=e.pointerId;bx=e.clientX;by=e.clientY;b.setPointerCapture(bid);const t=b.dataset.t;
    if(t==='fire'){trig=true;fire()}else if(t==='aim')aimHeld=!aimHeld;else if(t==='reload')reload();else if(t==='jump'){if(veh)keys.Space=true;else if(P.ground){P.vy=7;P.ground=false;P.crouch=false}}
-   else if(t==='crouch'){if(veh)keys.KeyC=true;else P.crouch=!P.crouch}else if(t==='tank')enterVeh('tank');else if(t==='heli')enterVeh('heli');else if(t==='b2')callB2();else if(t==='nade')throwNade();else if(t==='swap')setWeapon((cur+1)%4);else if(t==='arty')callArty();
+   else if(t==='crouch'){if(veh)keys.KeyC=true;else P.crouch=!P.crouch}else if(t==='tank')enterVeh('tank');else if(t==='heli')enterVeh('heli');else if(t==='b2')enterVeh('b2');else if(t==='nade')throwNade();else if(t==='swap')setWeapon((cur+1)%4);else if(t==='arty')callArty();
    $('taim').classList.toggle('on',aimHeld);$('tcrouch').classList.toggle('on',P.crouch)});
   b.addEventListener('pointermove',e=>{if(e.pointerId!==bid||b.dataset.t!=='fire'||G.state!=='play')return;look((e.clientX-bx)*1.6,(e.clientY-by)*1.6);bx=e.clientX;by=e.clientY});
   const bu=e=>{if(e.pointerId!==bid)return;bid=null;if(b.dataset.t==='fire')trig=false;if(b.dataset.t==='jump')keys.Space=false;if(b.dataset.t==='crouch')keys.KeyC=false};b.addEventListener('pointerup',bu);b.addEventListener('pointercancel',bu);
@@ -1159,7 +1180,7 @@ function startCity(){
  queue=makeQueue(CITIES[G.city]);qT=4;overrun=0;
  mag=[cap(0),8,30,7];res=[30,80,240,Infinity];rel=0;cd=0;swapT=0;cur=0;prevW=1;ads=0;nadeN=2+2*G.perks.nade;artN=1+G.perks.fo;crateCd=0;
  if(G.hp<=0)G.hp=maxHp();ckills=0;cheads=0;cityScore=G.score;cityKills=G.kills;cityHeads=G.heads;
- P.pos.set(0,FL,8.6);P.vy=0;P.yaw=0;P.pitch=0;P.recoil=0;P.crouch=false;P.lastHit=-99;P.eye=1.6;vehHp={};vehDead={};b2N=1;
+ P.pos.set(0,FL,8.6);P.vy=0;P.yaw=0;P.pitch=0;P.recoil=0;P.crouch=false;P.lastHit=-99;P.eye=1.6;vehHp={};vehDead={};b2N=1;b2Bombs=30;
  $('feed').innerHTML='';$('pops').innerHTML='';
  G.state='play';hide();lock();
  $('bannert').textContent=CITIES[G.city].name.toUpperCase();$('banner').classList.add('on');setTimeout(()=>$('banner').classList.remove('on'),2600);
