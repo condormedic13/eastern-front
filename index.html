@@ -218,6 +218,7 @@ footer a{color:var(--ink)}
       <h2>Field orders</h2>
       <dl class="keys">
         <dt>Hold the wire</dt><dd>Germans who reach the barbed wire in front of your trench drain the line bar at the top. If it empties, the line breaks.</dd>
+        <dt>Shelling</dt><dd>Artillery from both sides falls at random on the middle of the street, sometimes one shell, sometimes a salvo. It kills Germans caught in the open (no points for you) but it can also hit your forward GIs.</dd>
         <dt>Your squad</dt><dd>GIs hold the sandbag line below your window, and two more fight from cover up the street. They return fire, and Germans and Panzers shoot back at them. When one falls, a reinforcement runs out of your building to take the spot, while reserves last.</dd>
         <dt>Tank riders</dt><dd>German infantry ride into battle on the back of their Panzers and jump off when the tank stops or gets hit.</dd>
         <dt>Helicopters</dt><dd>From Philadelphia on, German helicopters hover over the street, rake it with machine guns and fire rockets. The .50 cal, rockets and the tank gun bring them down fast.</dd>
@@ -344,7 +345,7 @@ const cap=i=>i===0?5+2*G.perks.mag:WP[i].mag;
 let best=0;try{best=+localStorage.getItem('efusa-best')||0}catch(e){}
 const P={pos:V(0,0,5),vy:0,ground:true,crouch:false,yaw:0,pitch:0,recoil:0,shake:0,eye:1.6,moving:false,sprint:false,lastHit:-99,walk:0,step:0};
 const W={emit:[],fireL:[]};
-let enemies=[],allies=[],parts=[],shells=[],nades=[],tracers=[],aq=[],craters=[];
+let enemies=[],allies=[],parts=[],shells=[],nades=[],tracers=[],aq=[],craters=[],shellT=6;
 let solids=[],boxes=[],covers=[],hitMeshes=[],shootables=[],shootDirty=true;
 let world=null,ground=null;
 let clock=0,queue=[],qT=0,overrun=0,nadeN=2,artN=1,cur=0,prevW=1,mag=[5,8,30,7],res=[30,80,240,Infinity],cd=0,rel=0,relW=0,swapT=0,ads=0,aimHeld=false,trig=false,breath=1,crateCd=0,ckills=0,cheads=0,cityScore=0,cityKills=0,cityHeads=0,clearT=0,hitmT=0;
@@ -662,7 +663,7 @@ function hitmark(k){const h=$('hitm');h.className=k?'k':'';h.style.opacity=1;hit
 const art=e=>e.kind==='officer'?'an ':'a ',ename=e=>({rifle:'rifleman',mg:'machine gunner',officer:'officer',tank:'Panzer',heli:'helicopter'}[e.kind]);
 function hurtEnemy(e,dmg,head,src){
  if(e.dead)return false;
- if(e.kind==='tank'){dmg=src===0?160:src==='boom'?dmg:src==='ally'?1:src==='m2'?6:3}else if(e.kind==='heli'){dmg=src===0?240:src==='m2'?dmg*.8:src==='boom'?dmg:src==='ally'?dmg*.15:src==='veh'?dmg:dmg*.6}else if(head)dmg*=2.5;
+ if(e.kind==='tank'){dmg=src===0?160:(src==='boom'||src==='stray')?dmg:src==='ally'?1:src==='m2'?6:3}else if(e.kind==='heli'){dmg=src===0?240:src==='m2'?dmg*.8:(src==='boom'||src==='stray')?dmg:src==='ally'?dmg*.15:src==='veh'?dmg:dmg*.6}else if(head)dmg*=2.5;
  e.hp-=dmg;
  if(e.kind==='tank'||e.kind==='heli'){for(const m of e.mats)m.emissive.setHex(0x553322);setTimeout(()=>{if(!e.dead)for(const m of e.mats)m.emissive.setHex(m.userData.em||0)},80)}
  if(e.hp<=0){kill(e,head,src);return true}
@@ -675,6 +676,7 @@ function kill(e,head,src){
  if(e.kind==='heli'){for(const m of e.mats){m.color.setHex(0x2a2a2a);m.emissive.setHex(0)}puff(e.g.position.clone(),0xffb050,2,4,.4,V(),1,true);SND.boom(.8)}
  if(e.ride){const t=e.ride.t;e.ride=null;e.g.position.y=0;e.g.position.x+=e.g.position.x<t.g.position.x?-1.9:1.9}
  if(src==='ally'){feedR('GI took out '+art(e)+ename(e));return}
+ if(src==='stray'){feedR('Shellfire took out '+art(e)+ename(e));return}
  let pts={rifle:100,mg:200,officer:250,tank:1000,heli:800}[e.kind];if(head){pts+=50;G.heads++;cheads++}
  G.score+=pts;G.kills++;ckills++;
  const d=document.createElement('div');d.className='pop'+(head?' h':'');d.textContent=(head?'Headshot +':'+')+pts;$('pops').appendChild(d);setTimeout(()=>d.remove(),1400);
@@ -695,7 +697,7 @@ function explode(pos,r,dmg,o={}){
  if(o.player){const d=V(P.pos.x,P.pos.y+.8,P.pos.z).distanceTo(pos);if(d<r){const k=P.crouch&&pos.z<P.pos.z-.5?.35:1;damagePlayer(o.player*(1-d/r)*k,pos)}}
  if(o.allies)for(const a of allies){if(a.dead)continue;const d=a.g.position.distanceTo(pos);if(d<r)hurtAlly(a,o.allies*(1-d/r))}
  if(!dmg)return;
- for(const e of enemies){if(e.dead)continue;const d=e.g.position.distanceTo(pos);if(e.kind==='tank'){if(d<5)hurtEnemy(e,o.tank||300,false,'boom')}else if(d<r)hurtEnemy(e,dmg*(1-d/(r*1.2)),false,'boom')}
+ for(const e of enemies){if(e.dead)continue;const d=e.g.position.distanceTo(pos);if(e.kind==='tank'){if(d<5)hurtEnemy(e,o.tank||300,false,o.src||'boom')}else if(d<r)hurtEnemy(e,dmg*(1-d/(r*1.2)),false,o.src||'boom')}
 }
 function hurtAlly(a,n){if(a.dead)return;a.hp-=n;a.flinch=.3;puff(a.g.position.clone().add(V(0,a.g.scale.y>.8?1.3:.9,0)),0x6a1a14,.3,.7,.35,V(0,.5,0),.85);
  if(a.hp<=0){a.dead=true;a.deadT=0;a.run=false;a.popT=0;a.fl.visible=false;feedR(a.fwd?'A forward GI is down':'A GI is down',1);noise(.35,700,.25*clamp(1-a.g.position.distanceTo(P.pos)/60,.15,1));
@@ -734,6 +736,11 @@ function throwNade(){
  if(G.state!=='play'||nadeN<=0||veh)return;nadeN--;SND.thump();
  const fw=V(0,0,-1).applyQuaternion(cam.quaternion);const m=mesh(GEO('nade',()=>new T.SphereGeometry(.08,8,6)),LAM(0x2f3524),0,0,0,scene);m.scale.set(1,1.4,1);m.position.copy(cam.position).addScaledVector(fw,.5);
  nades.push({m,v:fw.multiplyScalar(17).add(V(0,4.5,0)),t:0});
+}
+function strayShells(){
+ const salvo=Math.random()<.3,n=salvo?3+Math.floor(Math.random()*3):1,c=V(R(-9,9),0,R(-150,-50));
+ if(salvo&&Math.random()<.5)feedR('Incoming! Shells falling on the street',1);
+ for(let k=0;k<n;k++){const d=1.1+k*R(.3,.6);aq.push({at:clock+d,stray:1,p:V(clamp(c.x+(salvo?R(-6,6):0),-12,12),0,clamp(c.z+(salvo?R(-9,9):0),-160,-40))});tone(R(1300,1700),d,.05,'sine',R(350,450),0)}
 }
 function callArty(){
  if(G.state!=='play'||artN<=0)return;artN--;feed('Artillery inbound',1);SND.whistle();
@@ -1133,7 +1140,8 @@ function update(dt){
  if(G.state!=='play'&&G.state!=='cleared')return;
  const alive=enemies.filter(e=>!e.dead).length,maxA=9+G.city*3;
  if(G.state==='play'&&queue.length){qT-=dt;if(qT<=0&&alive<maxA){const n=queue[0]==='tank'?1:Math.min(queue.length,1+Math.floor(Math.random()*3));for(let k=0;k<n;k++){if(k&&queue[0]==='tank')break;spawn(queue.shift())}qT=CITIES[G.city].gap*R(1.2,2.2)}}
- for(const a of aq)if(clock>=a.at){a.done=1;explode(a.p,8,260,{player:60,tank:350,vis:9})}
+ if(G.state==='play'){shellT-=dt;if(shellT<=0){strayShells();shellT=Math.max(2.5,R(4,9)-G.city*.5)}}
+ for(const a of aq)if(clock>=a.at){a.done=1;if(a.stray)explode(a.p,7,220,{player:45,tank:220,allies:110,vis:8.5,src:'stray'});else explode(a.p,8,260,{player:60,tank:350,vis:9})}
  if(aq.length)aq=aq.filter(a=>!a.done);
  for(const n of nades){n.t+=dt;n.v.y-=12*dt;n.m.position.addScaledVector(n.v,dt);n.m.rotation.x+=dt*8;
   const fy=Math.abs(n.m.position.x)<14&&n.m.position.z>8.18&&n.m.position.z<16?FL:0;if(n.m.position.y<fy+.08){n.m.position.y=fy+.08;n.v.y*=-.35;n.v.x*=.6;n.v.z*=.6}
@@ -1317,7 +1325,7 @@ ov.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b
  else if(a==='perk'){const id=b.dataset.p;G.perks[id]++;G.hp=id==='medic'?maxHp():Math.min(maxHp(),G.hp+maxHp()*.5);G.city++;showBrief()}
 });
 function clearActors(){for(const e of enemies)scene.remove(e.g);for(const a of allies)scene.remove(a.g);for(const n of nades)scene.remove(n.m);for(const p of parts){scene.remove(p.s);p.m.dispose()}for(const t of tracers){scene.remove(t.l);t.l.geometry.dispose();t.l.material.dispose()}for(const o of vehObjs)scene.remove(o);vehObjs=[];veh=null;mgOn=false;b2=null;bombs=[];pshells=[];nukes=[];for(const f of nfx)f.dispose();nfx=[];$('nflash').style.opacity=0;
- enemies=[];allies=[];nades=[];shells=[];parts=[];tracers=[];aq=[];hitMeshes=[];shootDirty=true}
+ enemies=[];allies=[];nades=[];shells=[];parts=[];tracers=[];aq=[];shellT=6;hitMeshes=[];shootDirty=true}
 function startCity(){
  clearActors();build(G.city);spawnAllies();
  queue=makeQueue(CITIES[G.city]);qT=4;overrun=0;
