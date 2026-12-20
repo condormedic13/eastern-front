@@ -353,6 +353,22 @@ const keys={};
 let veh=null,vehHp={},vehDead={},vehObjs=[],b2=null,b2N=1,b2Bombs=30,bombs=[],pshells=[],mgOn=false,nukeN=1,nukes=[],nfx=[];
 
 /* world */
+function smokeSpr(col,add){const m=new T.SpriteMaterial({map:soft,color:col,transparent:true,opacity:0,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});m.userData.own=1;const s=new T.Sprite(m);world.add(s);return s}
+function buildSmoke(C){
+ const hc=C.night?0x4c4642:0x8a8278,cc=C.night?0x2c2826:0x3e3a36;
+ W.haze=[];
+ for(let k=0;k<24;k++){const near=k<4,s=smokeSpr(hc);const z=near?R(-34,-12):R(-235,-38);s.position.set(R(-20,20),near?R(1.5,3):R(2.5,8),z);const sz=near?R(12,18):R(18,32);s.scale.set(sz*1.6,sz*.7,1);W.haze.push({s,vx:R(.5,1.3),op:near?.11:R(.15,.23),ph:R(0,6)})}
+ W.cols=[];
+ const spots=[];for(let k=0;k<7;k++){const side=k%2?1:-1;spots.push(V(side*R(15,30),R(9,17),R(-30,-260)))}
+ spots.push(V(R(-6,6),0,R(-150,-110)));
+ for(const b of spots){const sp=[];for(let j=0;j<10;j++)sp.push({s:smokeSpr(cc),ph:j/10});const glow=smokeSpr(0xff7a2a,true);glow.position.copy(b).add(V(0,.8,0));W.cols.push({b,sp,glow,lean:R(.7,1.3),sz:b.y>0?1:.7})}
+}
+function updSmoke(dt){
+ if(!W.haze)return;const t=clock;
+ for(const h of W.haze){const s=h.s;s.position.x+=h.vx*dt;if(s.position.x>34)s.position.x=-34;s.material.opacity=h.op*(.75+.25*Math.sin(t*.25+h.ph))}
+ for(const c of W.cols){for(const q of c.sp){q.ph+=dt*.055;if(q.ph>1)q.ph-=1;const p=q.ph;q.s.position.set(c.b.x+p*p*20*c.lean,c.b.y+1+p*48,c.b.z+Math.sin(p*5+c.lean)*1.5);const sz=(3+p*24)*c.sz;q.s.scale.set(sz,sz,1);q.s.material.opacity=.6*Math.sin(Math.PI*Math.min(1,p*1.4))*(1-p*.4)}
+  c.glow.scale.setScalar(4+Math.sin(t*9+c.lean*7)*.6);c.glow.material.opacity=.5+.2*Math.sin(t*13+c.lean*3)}
+}
 function disposeWorld(){if(!world)return;scene.remove(world);world.traverse(o=>{if(o.material&&o.material.userData.own){if(o.material.map)o.material.map.dispose();o.material.dispose()}if(o.geometry&&o.geometry.userData.own)o.geometry.dispose()})}
 function ownMat(o){const m=new T.MeshLambertMaterial(o);m.userData.own=1;return m}
 function addSolid(m,cover){m.userData.cover=!!cover;solids.push(m);return m}
@@ -365,7 +381,7 @@ function build(i){
  W.sky=new T.Mesh(new T.SphereGeometry(900,24,16),skyM);W.sky.geometry.userData.own=1;W.sky.renderOrder=-1;world.add(W.sky);
  W.stars=null;
  if(C.night){const g=new T.BufferGeometry(),a=[];for(let k=0;k<500;k++){const th=Math.random()*6.283,ph=Math.random()*1.2+.15;a.push(Math.cos(th)*Math.cos(ph)*850,Math.sin(ph)*850,Math.sin(th)*Math.cos(ph)*850)}g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.userData.own=1;const pm=new T.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false});pm.userData.own=1;W.stars=new T.Points(g,pm);world.add(W.stars)}
- scene.fog=new T.Fog(C.fog,35,C.night?300:420);
+ scene.fog=new T.Fog(new T.Color(C.fog).lerp(new T.Color(C.night?0x2a2624:0x6e665c),.3),28,C.night?300:410);
  world.add(new T.HemisphereLight(C.sky[1],0x2a2620,C.light));
  const sun=new T.DirectionalLight(C.sun,C.light*.8);sun.position.set(-40,60,-80);world.add(sun);
  W.flash=new T.PointLight(0xffaa55,0,40);world.add(W.flash);
@@ -431,6 +447,7 @@ function build(i){
  const lamp=new T.PointLight(0xffb070,1,12);lamp.position.set(0,FL+2.8,12);world.add(lamp);
  W.emit=W.fires.map(p=>({p,t:R(0,1)}));
  for(let k=0;k<3;k++)W.emit.push({p:V(R(-60,60),0,R(-260,-200)),t:R(0,1),big:1});
+ buildSmoke(C);
  W.fireL=[];for(let k=0;k<Math.min(2,W.fires.length);k++){const l=new T.PointLight(0xff7a30,1.4,28);l.position.copy(W.fires[k]).add(V(-Math.sign(W.fires[k].x)*2,0,0));world.add(l);W.fireL.push(l)}
 }
 function addCover(type,x,z){
@@ -592,7 +609,7 @@ function armsIK(m,dt){const md=m.userData.mdl,A=MD.arms;if(!md||!A)return;
 
 /* particles */
 function puff(pos,color,size,grow,life,vel,op=1,add=false){
- if(parts.length>420)return;
+ if(parts.length>520)return;
  const m=new T.SpriteMaterial({map:soft,color,transparent:true,opacity:op,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});
  const s=new T.Sprite(m);s.position.copy(pos);s.scale.set(size,size,size);scene.add(s);parts.push({s,m,size,grow,life,t:0,vel:vel||V(),op});
 }
@@ -692,6 +709,7 @@ function explode(pos,r,dmg,o={}){
  const vr=o.vis||r;puff(pos.clone().add(V(0,.6,0)),0xffb050,vr*.5,vr*1.8,.35,V(),1,true);puff(pos.clone().add(V(0,.4,0)),0xfff0c0,vr*.3,vr,.15,V(),1,true);
  for(let k=0;k<7;k++)puff(pos.clone().add(V(R(-1,1)*vr*.3,R(.2,1)*vr*.4,R(-1,1)*vr*.3)),0x2a2624,vr*.4,vr*.5,R(1.6,2.6),V(R(-1,1),R(1.5,3),R(-1,1)),.8);
  for(let k=0;k<6;k++)puff(pos.clone(),0x4a3a2a,.25,.2,.8,V(R(-6,6),R(4,9),R(-6,6)),1);
+ for(let k=0;k<2;k++)puff(pos.clone().add(V(R(-2,2),vr*.3,R(-2,2))),0x5a544c,vr*.8,vr*.35,R(9,13),V(R(.4,1),R(.2,.5),0),.45);
  W.flash.position.copy(pos).add(V(0,2,0));W.flash.intensity=4;
  if(craters.length<30){const c=new T.Mesh(GEO('crat',()=>new T.CircleGeometry(1,14)),GEO('cratm',()=>new T.MeshBasicMaterial({color:0x111010,transparent:true,opacity:.6,depthWrite:false})));c.rotation.x=-Math.PI/2;c.position.set(pos.x,.03+craters.length*.001,pos.z);c.scale.setScalar(r*.4);world.add(c);craters.push(c)}
  if(o.player){const d=V(P.pos.x,P.pos.y+.8,P.pos.z).distanceTo(pos);if(d<r){const k=P.crouch&&pos.z<P.pos.z-.5?.35:1;damagePlayer(o.player*(1-d/r)*k,pos)}}
@@ -1136,6 +1154,7 @@ function update(dt){
  W.flash.intensity=Math.max(0,W.flash.intensity-dt*12);W.muzzleL.intensity=Math.max(0,W.muzzleL.intensity-dt*60);
  for(const l of W.fireL)l.intensity=1.1+Math.sin(clock*13+l.position.z)*.25+Math.random()*.2;
  if(W.flag){const p=W.flag.geometry.attributes.position;for(let k=0;k<p.count;k++){const x=p.getX(k);p.setZ(k,Math.sin(clock*4+x*2.5)*.12*(x+1.2)/2.4)}p.needsUpdate=true}
+ updSmoke(dt);
  for(const em of W.emit){em.t-=dt;if(em.t<=0){em.t=em.big?.35:.25;if(em.big)puff(em.p.clone().add(V(R(-2,2),0,R(-2,2))),0x2a2626,em.tank?1.5:6,em.tank?1.5:4,em.tank?4:9,V(R(.5,1.5),em.tank?2:4,0),.55);else{puff(em.p.clone().add(V(0,R(-.5,.5),R(-1,1))),0xff8a30,1.2,.6,.6,V(0,1.5,0),.9,true);puff(em.p.clone().add(V(0,1,0)),0x2a2626,1.5,1.5,4,V(R(-.3,.3),2.5,0),.5)}}}
  if(G.state!=='play'&&G.state!=='cleared')return;
  const alive=enemies.filter(e=>!e.dead).length,maxA=9+G.city*3;
