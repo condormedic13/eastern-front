@@ -200,6 +200,7 @@ footer a{color:var(--ink)}
         <dt>Mouse</dt><dd>Look. Left click fires; hold for the Thompson.</dd>
         <dt>Shift or right mouse</dt><dd>Hold to aim down sights, or to look through the .50 cal scope</dd>
         <dt>E</dt><dd>Hold to sprint</dd>
+        <dt>X at the rope</dt><dd>A rope hangs from the window right of your spawn. Press X next to it to climb down onto the street and fight beside your GIs, and press X at the bottom of the rope to climb back up. On the street, crouch behind the sandbags for cover. The ammo crate is upstairs.</dd>
         <dt>X</dt><dd>Man the M2 Browning .50 cal machine gun in the window to the left of your spawn. Full-auto, it drops a soldier in one or two hits and goes through two at a time, and it shreds helicopters, but the barrel overheats if you hold the trigger too long. It can only chip at Panzers. Shift or right click zooms in, C ducks off the gun, X leaves it.</dd>
         <dt>C or Ctrl</dt><dd>Crouch. Below the window sill you are out of the line of fire.</dd>
         <dt>Space</dt><dd>Jump. While scoped, hold to steady your breath.</dd>
@@ -461,7 +462,7 @@ function build(i){
  mesh(BOX(2.4,3.2,.06),dk,0,1.6,WZ-.2,world);
  P2(28,.3,8,0,FL-.15,12,flr);P2(28,.3,8,0,FL+3.2,12,inW);P2(28,BH,WT,0,BH/2,16,inW);for(const x of[-14,14])P2(WT,BH,8,x,BH/2,12,inW);P2(28.6,.4,8.6,0,BH+.2,12,dk);
  addBox(0,12,28,8,FL);
- buildMG();
+ buildMG();buildRope();
  mesh(BOX(1.8,.08,1),flr,7,FL+.8,14.6,world);for(const [a,b] of[[-.8,-.42],[.8,-.42],[-.8,.42],[.8,.42]])mesh(BOX(.07,.8,.07),flr,7+a,FL+.4,14.6+b,world);
  for(let k=0;k<3;k++)mesh(BOX(1,.35,.55),GEO('bagm',()=>new T.MeshLambertMaterial({map:bagTex})),-5+k*1.05,FL+.17,14.9,world);
  const lamp=new T.PointLight(0xffb070,1,12);lamp.position.set(0,FL+2.8,12);world.add(lamp);
@@ -750,7 +751,7 @@ function explode(pos,r,dmg,o={}){
 function hurtAlly(a,n){if(a.dead)return;a.hp-=n;a.flinch=.3;puff(a.g.position.clone().add(V(0,a.g.scale.y>.8?1.3:.9,0)),0x6a1a14,.3,.7,.35,V(0,.5,0),.85);
  if(a.hp<=0){a.dead=true;a.deadT=0;a.run=false;a.popT=0;a.fl.visible=false;feedR(a.fwd?'A forward GI is down':'A GI is down',1);noise(.35,700,.25*clamp(1-a.g.position.distanceTo(P.pos)/60,.15,1));
   if(reserves>0&&reinT<=0)reinT=R(7,11)}}
-function fire(){
+function fire(){if(climb)return;
  if(veh){vehPrimary();return}
  if(mgOn){mgFire();return}
  if(G.state!=='play'||rel>0||cd>0||swapT>0)return;
@@ -779,7 +780,7 @@ function fire(){
 }
 function reload(){if(veh||mgOn||rel>0||swapT>0||mag[cur]>=cap(cur)||res[cur]<=0||G.state!=='play')return;rel=WP[cur].reload*Math.pow(.75,G.perks.hands);relW=cur;SND.reload()}
 function setWeapon(i){if(veh||mgOn||i===cur||G.state!=='play')return;prevW=cur;cur=i;rel=0;swapT=.4;cd=.1;SND.click()}
-function throwNade(){
+function throwNade(){if(climb)return;
  if(veh&&veh.type==='b2'){dropNuke();return}
  if(G.state!=='play'||nadeN<=0||veh)return;nadeN--;SND.thump();
  const fw=V(0,0,-1).applyQuaternion(cam.quaternion);const m=mesh(GEO('nade',()=>new T.SphereGeometry(.08,8,6)),LAM(0x2f3524),0,0,0,scene);m.scale.set(1,1.4,1);m.position.copy(cam.position).addScaledVector(fw,.5);
@@ -932,6 +933,24 @@ function buildMG(){
  const muz=new T.Object3D();muz.position.set(0,.03,-1.75);pitchG.add(muz);
  W.mg={base,yawG,pitchG,fl,muz,x:mx,heat:0,hot:false,kick:0,cd:0,flT:0,piv:V(mx,S0+.52,8.05)};
 }
+function buildRope(){
+ const rx=W.win[3],rm=LAM(0x8a7a52),km=LAM(0x2c2a26),S0=FL+1.0;W.rope={x:rx};
+ const r=mesh(GEO('rope',()=>new T.CylinderGeometry(.035,.035,1,6)),rm,rx,S0/2,7.62,world);r.scale.y=S0;
+ mesh(BOX(.12,.12,.9),km,rx,S0+.08,7.95,world);mesh(BOX(.1,.3,.1),km,rx,S0-.05,7.55,world);
+ for(let k=1;k<S0;k+=.9)mesh(GEO('knot',()=>new T.SphereGeometry(.07,6,4)),rm,rx,k,7.62,world);
+ const coil=mesh(GEO('coil',()=>new T.TorusGeometry(.28,.06,5,10)),rm,rx+.35,.06,7.2,world);coil.rotation.x=Math.PI/2;
+}
+function ropeNear(){if(!W.rope||veh||mgOn||climb)return 0;const dx=Math.abs(P.pos.x-W.rope.x);
+ if(P.zone!=='street')return dx<1.3&&P.pos.z<9.7?'down':0;
+ return dx<1.6&&P.pos.z>5.4?'up':0}
+let climb=null;
+function startClimb(dir){const rx=W.rope.x,top=[V(rx,FL,9.0),V(rx,FL+1.15,7.35)],bot=V(rx,0,7.3);
+ climb={dir,t:0,pts:dir==='down'?[P.pos.clone(),...top,bot]:[P.pos.clone(),bot,top[1],top[0]],dur:[.35,.45,dir==='down'?1.6:2.1]};
+ ads=0;rel=0;trig=false;aimHeld=false;P.crouch=false;P.vy=0;P.sprint=false;SND.reload();feed(dir==='down'?'Climbing down to the street':'Climbing back up to your window')}
+function updClimb(dt){const c=climb;c.t+=dt;let t=c.t,i=0;while(i<c.dur.length&&t>c.dur[i]){t-=c.dur[i];i++}
+ if(i>=c.dur.length){P.pos.copy(c.pts[c.pts.length-1]);P.zone=c.dir==='down'?'street':'room';P.ground=true;climb=null;if(P.zone==='street')feed('On the street. Stay behind cover. Press X at the rope to climb back up');return}
+ P.pos.lerpVectors(c.pts[i],c.pts[i+1],t/c.dur[i]);P.eye=1.5;P.moving=i===2;if(i===2){P.step-=dt*3;if(P.step<=0){P.step=1;noise(.05,900,.05)}}}
+function act(){if(ropeNear())startClimb(ropeNear());else toggleMG()}
 function mgNear(){return W.mg&&!veh&&Math.hypot(P.pos.x-W.mg.x,P.pos.z-9.05)<1.9}
 function toggleMG(){
  if(G.state!=='play'||!W.mg)return;
@@ -971,7 +990,7 @@ function updMG(dt){
  P.recoil*=Math.pow(.004,dt);P.shake=Math.max(0,P.shake-dt*1.5);
  setT($('hprompt'),m.hot?'Overheated: let the barrel cool':'');
 }
-function enterVeh(type){
+function enterVeh(type){if(climb)return;
  mgOn=false;
  if(G.state!=='play')return;
  if(veh){const was=veh.type;exitVeh();if(was===type)return}
@@ -1214,6 +1233,7 @@ function update(dt){
 }
 function updPlayer(dt){
  cd=Math.max(0,cd-dt);swapT=Math.max(0,swapT-dt);crateCd=Math.max(0,crateCd-dt);
+ if(climb){updClimb(dt);if(clock-P.lastHit>4&&G.hp<maxHp())G.hp=Math.min(maxHp(),G.hp+dt*9);setT($('hprompt'),'');return}
  if(rel>0){rel-=dt;if(rel<=0){const i=relW,take=Math.min(cap(i)-mag[i],res[i]);mag[i]+=take;if(res[i]!==Infinity)res[i]-=take;rel=0;SND.click()}}
  const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+tMove.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+tMove.x;
  const len=Math.hypot(f,s);P.moving=len>.15;
@@ -1221,7 +1241,7 @@ function updPlayer(dt){
  P.sprint=((keys.KeyE&&f>0)||(tSprint&&len>.9))&&!wantAds&&!P.crouch;
  const sp=P.crouch?2.2:P.sprint?7:ads>.5?2.6:4.6;
  if(P.moving){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw),k=sp*dt/Math.max(1,len);P.pos.x+=(fx*f+rx*s)*k;P.pos.z+=(fz*f+rz*s)*k}
- resolve(P.pos,.35,P.pos.y);P.pos.x=clamp(P.pos.x,-13.4,13.4);P.pos.z=clamp(P.pos.z,WZ_IN,15.4);if(P.pos.y<FL-.01){P.pos.y=FL;P.vy=0}
+ resolve(P.pos,.35,P.pos.y);if(P.zone==='street'){P.pos.x=clamp(P.pos.x,-11.3,11.3);P.pos.z=clamp(P.pos.z,-150,7.4)}else{P.pos.x=clamp(P.pos.x,-13.4,13.4);P.pos.z=clamp(P.pos.z,WZ_IN,15.4);if(P.pos.y<FL-.01){P.pos.y=FL;P.vy=0}}
  const gh=groundAt(P.pos.x,P.pos.z,.3,P.pos.y);P.vy-=20*dt;P.pos.y+=P.vy*dt;if(P.pos.y<=gh){if(!P.ground&&P.vy<-5)SND.step();P.pos.y=gh;P.vy=0;P.ground=true}else if(P.pos.y>gh+.05)P.ground=false;
  P.eye+=((P.crouch?.9:1.6)-P.eye)*Math.min(1,dt*10);
  if(P.moving&&P.ground){P.walk+=dt*sp*1.6;P.step-=dt*sp;if(P.step<=0){P.step=1.9;SND.step()}}
@@ -1233,7 +1253,8 @@ function updPlayer(dt){
  P.recoil*=Math.pow(.004,dt);P.shake=Math.max(0,P.shake-dt*1.5);
  const near=Math.hypot(P.pos.x-W.crate.x,P.pos.z-W.crate.z)<2.2,maxN=2+2*G.perks.nade;
  if(near&&crateCd<=0&&(res[0]<30||res[1]<80||res[2]<240||nadeN<maxN)){res=[30,80,240,Infinity];nadeN=Math.min(nadeN+1,maxN);crateCd=20;SND.reload();feed('Resupplied')}
- setT($('hprompt'),near?(crateCd>0?'Ammo crate ready in '+Math.ceil(crateCd)+' s':'Ammo crate'):mgNear()?(isTouch?'Tap MG to man the .50 cal':'Press X to man the .50 cal'):'');
+ const rn=ropeNear(),rp=rn?(isTouch?'Tap MG to climb '+rn+' the rope':'Press X to climb '+rn+' the rope'):'';
+ setT($('hprompt'),rp?rp:near?(crateCd>0?'Ammo crate ready in '+Math.ceil(crateCd)+' s':'Ammo crate'):mgNear()?(isTouch?'Tap MG to man the .50 cal':'Press X to man the .50 cal'):'');
 }
 
 /* render & HUD */
@@ -1307,7 +1328,7 @@ addEventListener('keydown',e=>{
  keys[e.code]=true;if(e.code==='ShiftRight')keys.ShiftLeft=true;if(e.repeat)return;
  const k=e.code;
  if(k>='Digit1'&&k<='Digit4')setWeapon(+k[5]-1);
- else if(k==='KeyV')enterVeh('tank');else if(k==='KeyH')enterVeh('heli');else if(k==='KeyB')enterVeh('b2');else if(k==='KeyN')dropNuke();else if(k==='KeyX')toggleMG();
+ else if(k==='KeyV')enterVeh('tank');else if(k==='KeyH')enterVeh('heli');else if(k==='KeyB')enterVeh('b2');else if(k==='KeyN')dropNuke();else if(k==='KeyX')act();
  else if(mgOn&&(k==='KeyC'||k==='ControlLeft')){toggleMG();P.crouch=true}
  else if(k==='KeyR')reload();else if(k==='KeyG')throwNade();else if(k==='KeyF')callArty();else if(k==='KeyQ')setWeapon(prevW);
  else if(k==='KeyC')P.crouch=!P.crouch;else if(k==='ControlLeft')P.crouch=true;
@@ -1329,7 +1350,7 @@ if(isTouch){
   let bid=null,bx=0,by=0;
   b.addEventListener('pointerdown',e=>{e.preventDefault();audio();bid=e.pointerId;bx=e.clientX;by=e.clientY;b.setPointerCapture(bid);const t=b.dataset.t;
    if(t==='fire'){trig=true;fire()}else if(t==='aim')aimHeld=!aimHeld;else if(t==='reload')reload();else if(t==='jump'){if(veh)keys.Space=true;else if(P.ground){P.vy=7;P.ground=false;P.crouch=false}}
-   else if(t==='crouch'){if(veh)keys.KeyC=true;else P.crouch=!P.crouch}else if(t==='tank')enterVeh('tank');else if(t==='heli')enterVeh('heli');else if(t==='b2')enterVeh('b2');else if(t==='mg')toggleMG();else if(t==='nade')throwNade();else if(t==='swap')setWeapon((cur+1)%4);else if(t==='arty')callArty();
+   else if(t==='crouch'){if(veh)keys.KeyC=true;else P.crouch=!P.crouch}else if(t==='tank')enterVeh('tank');else if(t==='heli')enterVeh('heli');else if(t==='b2')enterVeh('b2');else if(t==='mg')act();else if(t==='nade')throwNade();else if(t==='swap')setWeapon((cur+1)%4);else if(t==='arty')callArty();
    $('taim').classList.toggle('on',aimHeld);$('tcrouch').classList.toggle('on',P.crouch)});
   b.addEventListener('pointermove',e=>{if(e.pointerId!==bid||b.dataset.t!=='fire'||G.state!=='play')return;look((e.clientX-bx)*1.6,(e.clientY-by)*1.6);bx=e.clientX;by=e.clientY});
   const bu=e=>{if(e.pointerId!==bid)return;bid=null;if(b.dataset.t==='fire')trig=false;if(b.dataset.t==='jump')keys.Space=false;if(b.dataset.t==='crouch')keys.KeyC=false};b.addEventListener('pointerup',bu);b.addEventListener('pointercancel',bu);
@@ -1343,11 +1364,11 @@ function route(c,done){const bn=c>=MAIN,off=bn?MAIN:0,names=[bn?'D.C.':'NYC'].co
 function show(html){ov.innerHTML=html;ov.hidden=false;frameEl.classList.add('dim');trig=false;aimHeld=false;if(isTouch)$('taim').classList.remove('on');mDown=false;for(const k in keys)keys[k]=false;$('touch').hidden=true;$('hud').hidden=true}
 function hide(){ov.hidden=true;frameEl.classList.remove('dim');$('hud').hidden=false;$('touch').hidden=!isTouch}
 function showTitle(){
- G.state='title';build(G.city);P.pos.set(0,FL,8.6);P.yaw=0;P.pitch=.02;
+ G.state='title';build(G.city);P.pos.set(0,FL,8.6);P.zone='room';climb=null;P.yaw=0;P.pitch=.02;
  show(`<div class="card"><h2>New York has fallen</h2><p>German divisions came ashore on Long Island and Manhattan is lost. Take a second-floor window above your squad's sandbag line with a .50 cal sniper, an M1 Garand, a Thompson and a Colt. Hold each city, then fall back to the next: Hoboken, Trenton, Philadelphia, Baltimore and finally Washington.</p>${route(G.city,G.city)}<div class="row">${G.city>0?`<button class="go" data-a="brief">Continue at ${CITIES[G.city].name}</button><button data-a="new">New campaign</button>`:'<button class="go" data-a="new">Start campaign</button>'}${liberty?'<button data-a="liberty">Operation Liberty (bonus)</button>':''}</div>${liberty?'<p class="small">Operation Liberty unlocked: three bonus levels taking the East Coast back, from Wilmington to Manhattan.</p>':''}${best?`<p class="small">Best score ${best.toLocaleString()}</p>`:''}</div>`);
 }
 function showBrief(){
- const C=CITIES[G.city];G.state='brief';clearActors();build(G.city);P.pos.set(0,FL,8.6);P.yaw=0;P.pitch=.02;
+ const C=CITIES[G.city];G.state='brief';clearActors();build(G.city);P.pos.set(0,FL,8.6);P.zone='room';climb=null;P.yaw=0;P.pitch=.02;
  show(`<div class="card"><div class="st">${G.city>=MAIN?'Operation Liberty · Bonus level '+(G.city-MAIN+1)+' of '+(CITIES.length-MAIN):'City '+(G.city+1)+' of '+MAIN}</div><h2>${C.name}, ${C.st}</h2>${route(G.city,G.city)}<p>${C.brief}</p><div class="intel"><span><b>${C.inf}</b>riflemen</span><span><b>${C.mg}</b>machine guns</span><span><b>${C.off}</b>officers</span><span><b>${C.tank}</b>Panzers</span><span><b>${7+2*G.perks.squad}</b>GIs with you</span></div><div class="row"><button class="go" data-a="deploy">Deploy</button></div>${isTouch?'':'<p class="small">Your mouse is captured once you deploy. Press Esc to pause.</p>'}</div>`);
 }
 function showPerks(){
@@ -1385,7 +1406,7 @@ function startCity(){
  queue=makeQueue(CITIES[G.city]);qT=4;overrun=0;
  mag=[cap(0),8,30,7];res=[30,80,240,Infinity];rel=0;cd=0;swapT=0;cur=0;prevW=1;ads=0;nadeN=2+2*G.perks.nade;artN=1+G.perks.fo;crateCd=0;
  if(G.hp<=0)G.hp=maxHp();ckills=0;cheads=0;cityScore=G.score;cityKills=G.kills;cityHeads=G.heads;
- P.pos.set(0,FL,8.6);P.vy=0;P.yaw=0;P.pitch=0;P.recoil=0;P.crouch=false;P.lastHit=-99;P.eye=1.6;vehHp={};vehDead={};b2N=1;b2Bombs=30;nukeN=1;
+ P.pos.set(0,FL,8.6);P.zone='room';climb=null;P.vy=0;P.yaw=0;P.pitch=0;P.recoil=0;P.crouch=false;P.lastHit=-99;P.eye=1.6;vehHp={};vehDead={};b2N=1;b2Bombs=30;nukeN=1;
  $('feed').innerHTML='';$('pops').innerHTML='';
  G.state='play';hide();lock();
  $('bannert').textContent=CITIES[G.city].name.toUpperCase();$('banner').classList.add('on');setTimeout(()=>$('banner').classList.remove('on'),2600);
