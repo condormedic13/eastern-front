@@ -219,6 +219,7 @@ footer a{color:var(--ink)}
       <h2>Field orders</h2>
       <dl class="keys">
         <dt>Hold the wire</dt><dd>Germans who reach the barbed wire in front of your trench drain the line bar at the top. If it empties, the line breaks.</dd>
+        <dt>Climbers</dt><dd>Some German riflemen run to a building along the street, climb a ladder up the wall and snipe from an upper window. Look for the ladders. From Trenton on, Germans who reach the wire may slip through the gap in the sandbags and climb your rope into your room. You get a warning when one starts up the rope, so shoot him off it or be ready for close quarters.</dd>
         <dt>Shelling</dt><dd>Artillery from both sides falls at random on the middle of the street, sometimes one shell, sometimes a salvo. It kills Germans caught in the open (no points for you) but it can also hit your forward GIs.</dd>
         <dt>Your squad</dt><dd>GIs hold the sandbag line below your window, and two more fight from cover up the street. They return fire, and Germans and Panzers shoot back at them. When one falls, a reinforcement runs out of your building to take the spot, while reserves last.</dd>
         <dt>Tank riders</dt><dd>German infantry ride into battle on the back of their Panzers and jump off when the tank stops or gets hit.</dd>
@@ -685,11 +686,29 @@ function spawn(kind){
   e=Object.assign(s,{kind,hp:kind==='officer'?120:kind==='mg'?130:100,sp:(kind==='officer'?3.9:R(3.1,3.7))+ci*.15,state:'move',fireT:R(2,4),flash:0,phase:R(0,6),dead:false,deadT:0,crouch:false,wps:[],stuck:0,lx:0,lz:0,popT:0,burst:0,bt:0});
   if(kind==='mg'){const c=covers.filter(c=>c.z<-55&&c.z>-140);const t=c.length?c[Math.floor(Math.random()*c.length)]:{x:R(-7,7),z:R(-120,-70),w:1,d:1};e.wps=[{x:t.x+R(-.5,.5),z:t.z-t.d/2-.8,mg:1}]}
   else{const c=covers.filter(c=>c.z>s.g.position.z+15).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*3)).sort((a,b)=>a.z-b.z);
-   e.wps=c.map(c=>({x:c.x+R(-.4,.4)*c.w,z:c.z-c.d/2-.75,wait:R(3,6)-ci*.3}));e.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1})}
+   e.wps=c.map(c=>({x:c.x+R(-.4,.4)*c.w,z:c.z-c.d/2-.75,wait:R(3,6)-ci*.3}));e.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1});
+   if(kind==='rifle'&&Math.random()<.13+.03*ci&&enemies.filter(o=>o.bld&&!o.dead).length<3){const b=bldSpot();if(b){e.bld=b;e.wps=[{x:b.s*12.4,z:b.z,bld:1}]}}}
  }
  for(const m of e.hit)m.userData.e=e;hitMeshes.push(...e.hit);shootDirty=true;enemies.push(e);
  if(kind==='tank'){e.g.updateMatrixWorld();const offs=[[-.85,2.1],[.85,2.1],[0,2.75]];for(let k=0;k<2+(ci>=3?1:0);k++){spawn('rifle');const r=enemies[enemies.length-1];r.ride={t:e,off:V(offs[k][0],1.55,offs[k][1])};r.rhp=r.hp;r.crouch=true;r.g.position.copy(e.g.localToWorld(r.ride.off.clone()))}}
 }
+const ldrRay=new T.Raycaster();
+function wallAt(s,y,z){ldrRay.set(V(s*12,y,z),V(s,0,0));ldrRay.far=4;return ldrRay.intersectObjects(solids,false).length>0}
+function bldSpot(){for(let k=0;k<8;k++){const s=Math.random()<.5?-1:1,z=R(-120,-35),y=Math.random()<.4?7.6:4.4;
+ if(wallAt(s,y+.2,z)&&wallAt(s,y+1.8,z)&&wallAt(s,y+1,z-1)&&wallAt(s,y+1,z+1)&&!enemies.some(o=>o.bld&&!o.dead&&Math.abs(o.bld.z-z)<6))return{s,z,y}}return null}
+function startClimb2(e,pts,dur,then){e.state='climb';e.cl={pts,dur,t:0,then};e.crouch=false}
+function enterBld(e){const b=e.bld,dk=LAM(0x3a2a1e),wd=LAM(0x4a3a28);
+ for(const dz of[-.32,.32])mesh(BOX(.08,b.y+.2,.08),wd,b.s*13.78,(b.y+.2)/2,b.z+dz,world);
+ for(let y=.4;y<b.y;y+=.45)mesh(BOX(.06,.06,.64),wd,b.s*13.78,y,b.z,world);
+ mesh(BOX(.06,1.9,1.6),dk,b.s*13.97,b.y+1,b.z,world);mesh(BOX(1.1,.12,1.9),LAM(0x3a342c),b.s*13.45,b.y-.06,b.z,world);
+ startClimb2(e,[e.g.position.clone(),V(b.s*13.3,0,b.z),V(b.s*13.3,b.y,b.z),V(b.s*13.45,b.y,b.z)],[.4,b.y/1.5,.3],'win')}
+function climbRope(e){const rx=W.rope.x;feed('A German is climbing your rope!',1);tone(520,.25,.12,'square',380);
+ startClimb2(e,[e.g.position.clone(),V(rx,0,7.3),V(rx,FL+1.1,7.35),V(rx,FL,9.1)],[.4,3.6,.6],'room')}
+function updClimb2(e,dt){const c=e.cl;c.t+=dt;let t=c.t,i=0;while(i<c.dur.length&&t>c.dur[i]){t-=c.dur[i];i++}
+ if(i>=c.dur.length){e.g.position.copy(c.pts[c.pts.length-1]);e.cl=null;
+  if(c.then==='win'){e.state='cover';e.wait=1e9;e.crouch=true;e.fireT=R(1,2);e.inWin=1;feed('German sniper in a window!',1)}
+  else{e.state='room';e.inRoom=1;e.fireT=R(.6,1.2)}return false}
+ e.g.position.lerpVectors(c.pts[i],c.pts[i+1],t/c.dur[i]);if(i===0)face(e.g,c.pts[1].x-e.g.position.x,c.pts[1].z-e.g.position.z);else e.g.rotation.y=c.then==='win'?(e.bld.s>0?-Math.PI/2:Math.PI/2):Math.PI;return true}
 function dismount(e){const t=e.ride.t,g=e.g;e.ride=null;g.position.y=0;g.position.x=clamp(g.position.x+(g.position.x<t.g.position.x?-2.3:2.3),-11,11);
  e.wps=e.wps.filter(w=>w.z>g.position.z+3);if(!e.wps.length||!e.wps[e.wps.length-1].final)e.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1});e.state='move';e.crouch=false;e.fireT=R(.5,1.5)}
 let reserves=0,reinT=0;
@@ -810,7 +829,7 @@ function enemyShoot(e){
  aimAt(e);e.g.updateMatrixWorld();const mz=e.g.localToWorld(e.muzzle.clone()),pt=targetPoint(t),d=mz.distanceTo(pt);
  e.flash=.07;SND.enemy(clamp(1.2-mz.distanceTo(P.pos)/170,.12,1));
  if(!los(mz,pt)){tracer(mz,pt.clone().add(V(R(-1,1),R(-.6,-.2),R(-1,1))),0xffa050);return}
- let p=clamp(.55-d/170,.06,.5);if(e.kind==='mg')p*=.45;if(e.kind==='officer')p*=.8;
+ let p=clamp(.55-d/170,.06,.5);if(e.kind==='mg')p*=.45;if(e.inWin)p=Math.max(p,.22);if(e.kind==='officer')p*=.8;
  if(t.kind==='player'){if(P.crouch)p*=.7;if(P.moving)p*=P.sprint?.55:.75;if(!P.ground)p*=.6}else p*=.55;
  const h=Math.random()<p;tracer(mz,h?pt:pt.clone().add(V(R(-1.5,1.5),R(-.5,1),R(-1.5,1.5))),0xffa050);
  if(h){const dmg=(e.kind==='mg'?6:9)+G.city*1.5;if(t.kind==='player')damagePlayer(dmg,e.g.position);else hurtAlly(t.a,dmg*1.4)}
@@ -822,15 +841,18 @@ function updEnemy(e,dt){
  const g=e.g;
  if(e.kind==='tank')return updTank(e,dt);
  if(e.kind==='heli')return updHeli(e,dt);
- if(e.dead){e.deadT+=dt;g.rotation.x=Math.min(1,e.deadT/.45)*1.45;g.scale.y+=(1-g.scale.y)*.2;return}
+ if(e.dead){e.deadT+=dt;g.rotation.x=Math.min(1,e.deadT/.45)*1.45;g.scale.y+=(1-g.scale.y)*.2;const fy=e.inRoom?FL:0;if(g.position.y>fy){e.vy=(e.vy||0)+20*dt;g.position.y=Math.max(fy,g.position.y-e.vy*dt);if(e.inWin)g.position.x+=(e.bld.s*12.6-g.position.x)*Math.min(1,dt*3)}return}
  e.flash=Math.max(0,e.flash-dt);e.fl.visible=e.flash>0;
  if(e.ride){const t=e.ride.t;if(t.dead||t.state==='hold'||e.hp<e.rhp)dismount(e);else{t.g.updateMatrixWorld();g.position.copy(t.g.localToWorld(e.ride.off.clone()));g.rotation.y=t.g.rotation.y;e.crouch=true;g.scale.y+=(.66-g.scale.y)*Math.min(1,dt*8);e.legL.rotation.x=e.legR.rotation.x=0;
   e.fireT-=dt;if(e.fireT<=0&&g.position.z>-170){e.fireT=R(3,5);const tg=pickTarget(e);if(tg&&tg.d<130){e.tgt=tg;enemyShoot(e)}}return}}
  g.scale.y+=((e.crouch?(e.state==='mg'?.62:.66):1)-g.scale.y)*Math.min(1,dt*8);
  e.fireT-=dt;let moving=false;
+ if(e.state==='climb'){moving=updClimb2(e,dt);if(moving){e.phase+=dt*7;const s=Math.sin(e.phase)*.6;e.legL.rotation.x=s;e.legR.rotation.x=-s}return}
  if(e.state==='move'){
   const w=e.wps[0],dx=w.x-g.position.x,dz=w.z-g.position.z,d=Math.hypot(dx,dz);
-  if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.final)e.state='assault';else if(w.mg){e.state='mg';e.crouch=true}else{e.state='cover';e.crouch=true;e.wait=w.wait}}
+  if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.bld){enterBld(e);return}if(w.pass)return;if(w.rope){if(W.rope)climbRope(e);else e.state='assault';return}
+   if(w.final&&e.kind==='rifle'&&G.city>=1&&W.rope&&Math.random()<.22+.04*G.city&&enemies.filter(o=>o.roper&&!o.dead).length<2){e.roper=1;e.wps=[{x:R(-.6,.6),z:-7,pass:1},{x:R(-.6,.6),z:-3,pass:1},{x:W.rope.x+R(-.3,.3),z:7.0,rope:1}];if(Math.random()<.5)feedR('Germans are slipping through the sandbag line!');return}
+   if(w.final)e.state='assault';else if(w.mg){e.state='mg';e.crouch=true}else{e.state='cover';e.crouch=true;e.wait=w.wait}}
   else{const s=Math.min(d,e.sp*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;resolve(g.position,.35,0);face(g,dx,dz);moving=true;
    e.stuck+=dt;if(e.stuck>1){if(Math.hypot(g.position.x-e.lx,g.position.z-e.lz)<.5)w.x=clamp(w.x+R(-4,4),-10.5,10.5);e.lx=g.position.x;e.lz=g.position.z;e.stuck=0}
    if(e.fireT<=0){e.fireT=R(2.5,5);if(g.position.z>-170){const t=pickTarget(e);if(t&&t.d<130&&Math.random()<.5){e.tgt=t;e.state='shoot';e.st=1.1;e.done=false}}}}
@@ -840,6 +862,10 @@ function updEnemy(e,dt){
   if(e.popT>0){e.popT-=dt;aimAt(e);if(!e.done&&e.popT<.5){e.done=true;enemyShoot(e)}if(e.popT<=0)e.crouch=true}
   else if(e.fireT<=0){e.fireT=R(2,3.6)*(1-.05*G.city);const t=pickTarget(e);if(t){e.tgt=t;e.crouch=false;e.popT=1.1;e.done=false}}
   if(e.wait<=0&&e.popT<=0){e.state='move';e.crouch=false}
+ }else if(e.state==='room'){
+  const inside=P.zone!=='street'&&!veh,tx=inside?P.pos.x:e.g.position.x,tz=inside?P.pos.z:8.7,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);
+  if(d>(inside?2.4:.3)&&!(e.fireT<.4&&inside)){const st=Math.min(d,2.6*dt);g.position.x+=dx/d*st;g.position.z+=dz/d*st;resolve(g.position,.35,FL);g.position.x=clamp(g.position.x,-13.3,13.3);g.position.z=clamp(g.position.z,8.6,15.3);g.position.y=FL;face(g,dx,dz);moving=true}
+  e.crouch=false;if(e.fireT<=0){e.fireT=R(.9,1.7);const eye=g.position.clone().add(V(0,1.55,0)),pp=targetPoint({kind:'player'});const t=inside&&G.hp>0&&los(eye,pp)?{kind:'player',d:eye.distanceTo(pp)}:pickTarget(e);if(t){e.tgt=t;enemyShoot(e)}}else aimAt(e)
  }else if(e.state==='assault'){e.crouch=false;if(e.fireT<=0){e.fireT=R(1.3,2.3);const t=pickTarget(e);if(t){e.tgt=t;enemyShoot(e)}}else aimAt(e)}
  else if(e.state==='mg'){
   if(e.burst>0){e.crouch=false;e.bt-=dt;aimAt(e);if(e.bt<=0){e.burst--;e.bt=.1;enemyShoot(e)}}
