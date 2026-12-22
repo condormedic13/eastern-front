@@ -980,7 +980,7 @@ function enterVeh(type){
  if(type==='tank'){const t=makeTank(true);t.g.position.set(clamp(P.pos.x,-6,6),0,-9);scene.add(t.g);v={type,g:t.g,tur:t.tur,mt:t.mt,fl:t.fl,mats:t.mats,sp:0,box:addBox(t.g.position.x,-9,3.6,6.4,2.6)}}
  else if(type==='b2'){if(b2Bombs<=0){feed('The B-2 is out of bombs this city');return}const g=makeB2();g.position.set(0,60,140);scene.add(g);
   const mk=new T.Mesh(GEO('bsight',()=>new T.RingGeometry(3,4.2,32)),GEO('bsm',()=>new T.MeshBasicMaterial({color:0xff4030,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})));mk.rotation.x=-Math.PI/2;scene.add(mk);vehObjs.push(mk);
-  v={type,g,mark:mk,fl:new T.Object3D(),spd:72,hd:0,pt:-.05,yr:0,warn:0}}
+  v={type,g,mark:mk,fl:new T.Object3D(),spd:36,hd:0,pt:-.05,yr:0,warn:0}}
  else{const h=makeHeli(true);h.g.position.set(clamp(P.pos.x,-6,6),3,-8);scene.add(h.g);v={type,g:h.g,rotor:h.rotor,trotor:h.trotor,mr:h.mr,mtr:h.mtr,mats:h.mats,fl:h.fl,vel:V(),rk:0,rkN:16,rkT:0}}
  Object.assign(v,{hp,max:VEH[type].hp,cd:0,mg:0,flash:0,saved:P.pos.clone()});veh=v;vehObjs.push(v.g);
  P.yaw=0;P.pitch=type==='tank'?-.08:type==='b2'?-.05:-.2;P.recoil=0;P.crouch=false;P.vy=0;ads=0;rel=0;trig=false;aimHeld=false;
@@ -1056,10 +1056,10 @@ function updVeh(dt){
  setT($('hprompt'),'');
 }
 function updB2Flight(v,g,dt,f,st){
- v.spd=clamp(v.spd+f*30*dt,45,110);P.yaw-=st*dt*.7;P.pitch=clamp(P.pitch,-.6,.5);
+ v.spd=clamp(v.spd+f*14*dt,22,55);P.yaw-=st*dt*.45;P.pitch=clamp(P.pitch,-.6,.5);
  const x=g.position.x,z=g.position.z,out=Math.abs(x)>150||z>160||z<-400;
  if(out){const want=Math.atan2(x,130+z),d=((want-P.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;P.yaw+=clamp(d,-dt*.9,dt*.9);if(v.warn<=0){v.warn=6;feed('Turning back over the city')}}v.warn-=dt;
- const dh=((P.yaw-v.hd)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI,turn=clamp(dh,-dt*.9,dt*.9);v.hd+=turn;v.yr+=(turn/dt-v.yr)*Math.min(1,dt*3);v.pt+=clamp(P.pitch-v.pt,-dt*.5,dt*.5);
+ const dh=((P.yaw-v.hd)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI,turn=clamp(dh,-dt*.55,dt*.55);v.hd+=turn;v.yr+=(turn/dt-v.yr)*Math.min(1,dt*2);v.pt+=clamp(P.pitch-v.pt,-dt*.32,dt*.32);
  v.vel=V(-Math.sin(v.hd)*Math.cos(v.pt),Math.sin(v.pt),-Math.cos(v.hd)*Math.cos(v.pt)).multiplyScalar(v.spd);g.position.addScaledVector(v.vel,dt);
  g.position.x=clamp(g.position.x,-180,180);g.position.z=clamp(g.position.z,-430,190);if(g.position.y<30){g.position.y=30;if(v.pt<0)v.pt*=.9}if(g.position.y>220)g.position.y=220;
  g.rotation.set(v.pt,v.hd,clamp(v.yr*.9,-.75,.75));
