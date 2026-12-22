@@ -231,7 +231,7 @@ footer a{color:var(--ink)}
   </div>
 </section>
 
-<footer class="band"><div class="wrap">An alternate-history game. Campaign progress is kept while this page is open; best score is saved in this browser.<br>3D models, used under Creative Commons licenses: <a href="https://sketchfab.com/3d-models/3-soldier-low-poly-outdated-9b5bd75966764a87ae09c8b77e21f4c2">"3 soldier low poly (outdated)"</a> by buh (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/polygonal-modern-weapons-collection-1-a35fc24f512e448ebed403beffe09c0d">"Polygonal Modern Weapons Collection 1"</a> by Aligned Games (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/barrett-50cal-textured-6ad968a934b44294822259bba60b5a42">"Barrett 50.cal textured"</a> by olofunot (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/fp-arms-8416c380544949bb9b224278819cbe6b">"FP Arms"</a> by DJMaesen (CC BY-NC 4.0, non-commercial). · <a href="https://sketchfab.com/3d-models/simple-tank-db0f1bde8e1648d2963f16b372d069ed">"simple tank"</a> by Haider Al_Asady (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/russian-transport-heli-ab981d28f7124a489cd1b1992b2e467b">"Russian Transport Heli"</a> by Mateusz Woliński (CC BY 4.0) · "Low poly B-2 Spirit bomber" (low-poly model, author not listed in the download) Models were split, resized and re-posed for this game. Licenses: <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.</div></footer>
+<footer class="band"><div class="wrap">An alternate-history game. Campaign progress is kept while this page is open; best score is saved in this browser.<br>3D models, used under Creative Commons licenses: <a href="https://sketchfab.com/3d-models/3-soldier-low-poly-outdated-9b5bd75966764a87ae09c8b77e21f4c2">"3 soldier low poly (outdated)"</a> by buh (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/polygonal-modern-weapons-collection-1-a35fc24f512e448ebed403beffe09c0d">"Polygonal Modern Weapons Collection 1"</a> by Aligned Games (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/barrett-50cal-textured-6ad968a934b44294822259bba60b5a42">"Barrett 50.cal textured"</a> by olofunot (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/fp-arms-8416c380544949bb9b224278819cbe6b">"FP Arms"</a> by DJMaesen (CC BY-NC 4.0, non-commercial). · <a href="https://sketchfab.com/3d-models/simple-tank-db0f1bde8e1648d2963f16b372d069ed">"simple tank"</a> by Haider Al_Asady (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/russian-transport-heli-ab981d28f7124a489cd1b1992b2e467b">"Russian Transport Heli"</a> by Mateusz Woliński (CC BY 4.0) · "Low poly B-2 Spirit bomber" (low-poly model, author not listed in the download) · <a href="https://sketchfab.com/3d-models/ruined-buildings-pack-free-download-690edb7d64b84df7bfeee3b54746d6eb">"Ruined buildings pack"</a> by tobiasherbers (CC BY 4.0) · <a href="https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7">"Burned-out Cars"</a> by Renafox (CC BY 4.0). Models were split, resized and re-posed for this game. Licenses: <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.</div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -393,7 +393,7 @@ function addSolid(m,cover){m.userData.cover=!!cover;solids.push(m);return m}
 function addBox(cx,cz,w,d,h){const b={x0:cx-w/2,x1:cx+w/2,z0:cz-d/2,z1:cz+d/2,h};boxes.push(b);return b}
 function build(i){
  disposeWorld();const C=CITIES[i];seed=i*977+13;
- world=new T.Group();scene.add(world);solids=[];boxes=[];covers=[];craters=[];shootDirty=true;
+ world=new T.Group();scene.add(world);W.carSpots=[];W.ruinSpots=[];solids=[];boxes=[];covers=[];craters=[];shootDirty=true;
  const skyT=canvasTex(4,256,(x)=>{const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,C.sky[0]);g.addColorStop(.35,C.sky[1]);g.addColorStop(.49,C.sky[2]);g.addColorStop(.52,C.fog);g.addColorStop(1,'#111');x.fillStyle=g;x.fillRect(0,0,4,256)});
  const skyM=new T.MeshBasicMaterial({map:skyT,side:T.BackSide,fog:false,depthWrite:false});skyM.userData.own=1;
  W.sky=new T.Mesh(new T.SphereGeometry(900,24,16),skyM);W.sky.geometry.userData.own=1;W.sky.renderOrder=-1;world.add(W.sky);
@@ -420,7 +420,9 @@ function build(i){
   z-=len+(sr()<.3?SR(2,5):0)}}
  {const fm=texN.slice(0,3).map(tx=>{const t=tx.clone();t.needsUpdate=true;t.repeat.set(5,6);return ownMat({map:t})}),ug=GEO('ubox',()=>new T.BoxGeometry(1,1,1));
   for(const s of[-1,1])for(let x=34;x<240;x+=SR(26,36))for(let z=30;z>-300;z-=SR(30,44)){if(sr()<.12)continue;const w=SR(14,22),d=SR(18,28),h=SR(8,34)*(x<90?1:.75);
-   const b=new T.Mesh(ug,fm[Math.floor(SR(0,3))]);b.scale.set(w,h,d);b.position.set(s*(x+w/2),h/2,z-d/2);world.add(b)}}
+   const b=new T.Mesh(ug,fm[Math.floor(SR(0,3))]);b.scale.set(w,h,d);b.position.set(s*(x+w/2),h/2,z-d/2);world.add(b);
+   if(x<130&&W.ruinSpots.length<7&&sr()<.3)W.ruinSpots.push({x:s*(x+w/2),z:z-d/2,w,d,b})}
+  for(let k=0;k<3;k++){const s2=k%2?1:-1;W.ruinSpots.push({x:s2*SR(20,34),z:SR(-290,-330),w:SR(15,20),d:SR(15,20)})}}
  for(const tx of texN.concat([texF]))tx.dispose();
  const sil=new T.MeshBasicMaterial({color:C.sil,fog:false});sil.userData.own=1;
  const L=(geo,x,y,z,ry=0)=>{const m=new T.Mesh(geo,sil);m.position.set(x,y,z);m.rotation.y=ry;geo.userData.own=1;world.add(m);return m};
@@ -465,8 +467,13 @@ function build(i){
  const lamp=new T.PointLight(0xffb070,1,12);lamp.position.set(0,FL+2.8,12);world.add(lamp);
  W.emit=W.fires.map(p=>({p,t:R(0,1)}));
  for(let k=0;k<3;k++)W.emit.push({p:V(R(-60,60),0,R(-260,-200)),t:R(0,1),big:1});
- buildSmoke(C);buildFlames();
+ buildSmoke(C);buildFlames();decorate();
  W.fireL=[];for(let k=0;k<Math.min(2,W.fires.length);k++){const l=new T.PointLight(0xff7a30,1.4,28);l.position.copy(W.fires[k]).add(V(-Math.sign(W.fires[k].x)*2,0,0));world.add(l);W.fireL.push(l)}
+}
+function decorate(){
+ if(!world)return;
+ if(MD.bc&&MD.bc.length&&W.carSpots)for(const c of W.carSpots){if(c.done)continue;c.done=1;const pr=MD.bc[c.k%MD.bc.length],m=pr.g.clone();m.scale.setScalar(4.3/Math.max(pr.sz.z,pr.sz.x));if(pr.sz.x>pr.sz.z)m.rotation.y=Math.PI/2;if(c.flip)m.rotation.y+=Math.PI;c.g.add(m);for(const p of c.hide)p.visible=false}
+ if(MD.rb&&MD.rb.length&&W.ruinSpots)W.ruinSpots.forEach((r,i)=>{if(r.done)return;r.done=1;const pr=MD.rb[(i*5+G.city)%MD.rb.length],m=pr.g.clone(),sc=Math.min(4.6,Math.min(r.w,r.d)/Math.max(pr.sz.x,pr.sz.z));m.scale.setScalar(sc);m.rotation.y=(i%4)*Math.PI/2;m.position.set(r.x,0,r.z);world.add(m);if(r.b)r.b.visible=false});
 }
 function addCover(type,x,z){
  const g=new T.Group();g.position.set(x,0,z);world.add(g);let w=2,d=1,h=1.2;
@@ -477,6 +484,7 @@ function addCover(type,x,z){
  else{for(const [a,b] of[[-.55,.4],[.55,.4],[0,1.2]])addSolid(mesh(BOX(1,.8,1),LAM(0x6a5434),a,b,0,g),1);w=2.1;d=1;h=1.6}
  g.rotation.y=type==='car'?SR(-.25,.25):SR(-.15,.15);
  if(type==='car'&&sr()<.45&&W.fires.length<9)W.fires.push(V(x,1.1,z));
+ if(type==='car')W.carSpots.push({g,hide:g.children.slice(),k:W.carSpots.length,flip:sr()<.5});
  addBox(x,z,w,d,h);covers.push({x,z,w,d});
 }
 
@@ -590,7 +598,7 @@ const SOLCFG={
  off:{H:1.8,gp:[.08,1.34,-.3],rh:[.1,1.22,-.06],rp:[1,-1,.5],rd:[0,-.5,-1],lh:[-.02,1.2,-.44],lp:[-1,-1,0],ld:[.2,.2,-1]}};
 function lamify(root){root.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(m.map)m.map.encoding=T.LinearEncoding;
  o.material=new T.MeshLambertMaterial({map:m.map||null,color:m.map?0xffffff:m.color,emissive:m.map?0x2e2e2e:0,emissiveMap:m.map||null,skinning:!!o.isSkinnedMesh,side:m.side});m.dispose()})}
-const BLOB={arms:'329065c39ae59fec67209875f3e9874c',barrett:'991b229a16ffe985a821c67fef74a0b1',rifle:'b896b4fe39048c0a133293c5b5422ebb',smg:'8c22b24664a5f8250f13f89f58b868f1',pistol:'c953771152856d5a86d4fa0573111598',krifle:'7157d7bbb2265fbe6f97e620c741773d',soldier_R:'7886948fee20023a97aa771ad93691d0',soldier_S:'09b83a33cd1d6b6933a4ad2bb8e3457e',soldier_A:'db8f84519d51ce3aba4570176b9c11f3',tank:'6cbed7ba7478aca78c7301ee9fc176bd',b2:'97dac4337b7a83aa1f520d54245d291d',heli:'0e7dc443d51aea7fb24d490449fe458b'};
+const BLOB={arms:'329065c39ae59fec67209875f3e9874c',barrett:'991b229a16ffe985a821c67fef74a0b1',rifle:'b896b4fe39048c0a133293c5b5422ebb',smg:'8c22b24664a5f8250f13f89f58b868f1',pistol:'c953771152856d5a86d4fa0573111598',krifle:'7157d7bbb2265fbe6f97e620c741773d',soldier_R:'7886948fee20023a97aa771ad93691d0',soldier_S:'09b83a33cd1d6b6933a4ad2bb8e3457e',soldier_A:'db8f84519d51ce3aba4570176b9c11f3',tank:'6cbed7ba7478aca78c7301ee9fc176bd',rb:'cb59b20e001a2537b2418ac5802885b7',bc:'f9d2019f805d0e93b5e81cc7f4acbb2d',b2:'97dac4337b7a83aa1f520d54245d291d',heli:'0e7dc443d51aea7fb24d490449fe458b'};
 function loadModels(){
  if(!T.GLTFLoader||!T.SkeletonUtils)return;
  const ld=new T.GLTFLoader(),L=u=>new Promise((r,j)=>ld.load('models/'+u+'.glb',r,undefined,j));
@@ -598,6 +606,9 @@ function loadModels(){
  L('tank').then(g=>{lamify(g.scene);MD.tank=g.scene}).catch(e=>console.warn('tank model unavailable',e));
  L('heli').then(g=>{const m=g.scene;lamify(m);const w=new T.Group();m.scale.setScalar(.0076);m.rotation.y=Math.PI;w.add(m);w.updateMatrixWorld(true);
   const hub=m.getObjectByName('Rotor_Hub'),hp=hub?hub.getWorldPosition(V()):V();m.position.set(-hp.x,-1.35,.3-hp.z);MD.heli=w}).catch(e=>console.warn('helicopter model unavailable',e));
+ const protos=g=>{lamify(g.scene);g.scene.updateMatrixWorld(true);const out=[];g.scene.traverse(o=>{if(!o.isMesh)return;const inner=new T.Group(),c=new T.Mesh(o.geometry,o.material);c.matrixAutoUpdate=false;c.matrix.copy(o.matrixWorld);inner.add(c);const w=new T.Group();w.add(inner);w.updateMatrixWorld(true);const b=new T.Box3().setFromObject(w),ce=b.getCenter(V()),sz=b.getSize(V());inner.position.set(-ce.x,-b.min.y,-ce.z);out.push({g:w,sz})});return out};
+ L('rb').then(g=>{MD.rb=protos(g);decorate()}).catch(e=>console.warn('ruins model unavailable',e));
+ L('bc').then(g=>{MD.bc=protos(g);decorate()}).catch(e=>console.warn('car model unavailable',e));
  L('b2').then(g=>{lamify(g.scene);g.scene.traverse(o=>{if(o.isMesh)o.material.emissive.setHex(0x484848)});MD.b2=g.scene}).catch(e=>console.warn('B-2 model unavailable',e));
  Promise.all(names.map(L)).then(a=>{const G2={};names.forEach((n,i)=>{G2[n]=a[i].scene;lamify(G2[n])});
   VMCFG.forEach((c,i)=>{const m=VMs[i],gun=G2[c.file];if(c.rx)gun.rotation.x=c.rx;gun.position.set(...c.o);
