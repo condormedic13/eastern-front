@@ -260,8 +260,12 @@ const CITIES=[
  {name:'Trenton',st:'New Jersey',short:'Trenton',brief:'The Germans pushed down the Delaware. Their first armor is rolling toward the river bridges. Your .50 cal is the only thing here that can hurt a tank.',sky:['#2c3654','#8c6a60','#e0a46a'],fog:'#9a7c6c',sil:'#2e2a36',bld:['#6a5040','#5d5850','#7a6250'],light:.95,sun:'#ffd2a0',mark:'trenton',inf:18,mg:2,off:1,tank:1,gap:2.7},
  {name:'Philadelphia',st:'Pennsylvania',short:'Philly',brief:'Broad Street, in the shadow of City Hall. Two German columns are converging on the city center. Hold until the Army can blow the Schuylkill bridges.',sky:['#5f6671','#9d988f','#c9c0ad'],fog:'#a8a398',sil:'#4a4b52',bld:['#7a5444','#6a625a','#84685a'],light:1,sun:'#ffffff',mark:'philly',inf:24,mg:2,off:2,tank:1,gap:2.3},
  {name:'Baltimore',st:'Maryland',short:'Baltimore',brief:'The harbor is burning and the enemy wants the rail yards intact. Elite troops and two Panzers are coming down Pratt Street.',sky:['#1c2030','#463640','#b0503a'],fog:'#4a3236',sil:'#13111a',bld:['#5a4038','#4a4644','#644a40'],light:.75,sun:'#ffb080',fire:1,mark:'balt',inf:30,mg:3,off:2,tank:2,gap:2},
- {name:'Washington',st:'D.C.',short:'D.C.',brief:'The last line. Pennsylvania Avenue, with the Capitol dome on the horizon behind the enemy. Everything they have left is coming. Do not let them through.',sky:['#04060d','#141c34','#3a3050'],fog:'#1c1c2c',sil:'#0a0c16',bld:['#45454a','#524c46','#3e3834'],light:.55,sun:'#b0c0ff',night:1,fire:1,mark:'dc',inf:36,mg:4,off:3,tank:3,gap:1.7}
+ {name:'Washington',st:'D.C.',short:'D.C.',brief:'The last line. Pennsylvania Avenue, with the Capitol dome on the horizon behind the enemy. Everything they have left is coming. Do not let them through.',sky:['#04060d','#141c34','#3a3050'],fog:'#1c1c2c',sil:'#0a0c16',bld:['#45454a','#524c46','#3e3834'],light:.55,sun:'#b0c0ff',night:1,fire:1,mark:'dc',inf:36,mg:4,off:3,tank:3,gap:1.7},
+ {name:'Wilmington',st:'Delaware',short:'Wilmington',bonus:1,brief:'Operation Liberty. The Army is finally pushing north and your squad has taken a corner building on Market Street. The Germans want it back: infantry, armor and helicopters are massing for a counterattack.',sky:['#3a4660','#a88a78','#f0b884'],fog:'#a08878',sil:'#34303a',bld:['#6e5444','#5e5a54','#7e6050'],light:.95,sun:'#ffd8a8',fire:1,mark:'wilm',inf:40,mg:4,off:3,tank:3,gap:1.6},
+ {name:'Newark',st:'New Jersey',short:'Newark',bonus:1,brief:'Broad Street, Newark. The rail yards are burning and Manhattan is in sight across the meadows. The Germans throw an armored division at the line to stop the push to the Hudson.',sky:['#2a2a30','#5a4a44','#a8603e'],fog:'#5a4640',sil:'#1a171c',bld:['#584238','#4c4846','#664c42'],light:.75,sun:'#ffb080',fire:1,mark:'newark',inf:44,mg:5,off:4,tank:4,gap:1.5},
+ {name:'Manhattan',st:'New York',short:'Manhattan',bonus:1,brief:'Back where it started. You are in Midtown with the Empire State Building ahead. The Germans have nowhere left to fall back to, and every soldier and Panzer they have left is coming down Fifth Avenue. Take New York back.',sky:['#0a0a18','#2a1a30','#a0402a'],fog:'#2a1a22',sil:'#0c0810',bld:['#4a3a33','#553f35','#3d3330'],light:.6,sun:'#ff9a60',night:1,fire:1,mark:'nyc',inf:50,mg:6,off:5,tank:5,gap:1.35}
 ];
+const MAIN=5;let liberty=0;try{liberty=+localStorage.getItem('efusa-liberty')||0}catch(e){}
 const PERKS=[
  {id:'medic',name:'Field medic',d:'+25 max health and a full heal'},
  {id:'mag',name:'Extended .50 mag',d:'+2 rounds in the .50 cal'},
@@ -651,7 +655,7 @@ function makeQueue(C){
  const a=[];for(let k=0;k<C.inf;k++)a.push('rifle');for(let k=0;k<C.mg;k++)a.push('mg');for(let k=0;k<C.off;k++)a.push('officer');
  for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
  for(let k=0;k<C.tank;k++)a.splice(Math.floor(a.length*(.25+.55*k/Math.max(1,C.tank))),0,'tank');
- const hn=Math.max(0,CITIES.indexOf(C)-1);for(let k=0;k<hn;k++)a.splice(Math.floor(a.length*(.35+.5*k/Math.max(1,hn))),0,'heli');
+ const hn=Math.min(5,Math.max(0,CITIES.indexOf(C)-1));for(let k=0;k<hn;k++)a.splice(Math.floor(a.length*(.35+.5*k/Math.max(1,hn))),0,'heli');
  return a;
 }
 function spawn(kind){
@@ -1194,7 +1198,7 @@ function update(dt){
  if(G.state==='play'){overrun=inZone?Math.min(1,overrun+dt*inZone*.03):Math.max(0,overrun-dt*.015);
   if(G.hp<=0||overrun>=1){G.hp=Math.max(0,G.hp);lose(overrun>=1?'overrun':'killed');return}
   if(!queue.length&&!enemies.some(e=>!e.dead)){G.state='cleared';clearT=3;G.score+=Math.round(G.hp)*10+allies.filter(a=>!a.dead).length*100;feed(CITIES[G.city].name+' held',1);saveBest()}}
- else{clearT-=dt;if(clearT<=0){G.state='between';unlock();G.city>=CITIES.length-1?showWin():showPerks();return}}
+ else{clearT-=dt;if(clearT<=0){G.state='between';unlock();G.city===MAIN-1?showWin():G.city>=CITIES.length-1?showLiberty():showPerks();return}}
  if(veh)updVeh(dt);else if(mgOn&&W.mg)updMG(dt);else updPlayer(dt);
 }
 function updPlayer(dt){
@@ -1324,35 +1328,40 @@ $('bfull').addEventListener('click',e=>{e.currentTarget.blur();try{const r=docum
 $('bsnd').addEventListener('click',e=>{e.currentTarget.blur();audio();muted=!muted;$('bsnd').textContent=muted?'Sound off':'Sound on'});
 
 /* screens */
-function route(c,done){const names=['NYC'].concat(CITIES.map(x=>x.short));return'<ol class="route">'+names.map((n,k)=>`<li class="${k===0?'fallen':k-1<done?'done':k-1===c?'now':''}"><i></i>${n}</li>`).join('')+'</ol>'}
+function route(c,done){const bn=c>=MAIN,off=bn?MAIN:0,names=[bn?'D.C.':'NYC'].concat((bn?CITIES.slice(MAIN):CITIES.slice(0,MAIN)).map(x=>x.short));return'<ol class="route">'+names.map((n,k)=>`<li class="${k===0?(bn?'done':'fallen'):k-1+off<done?'done':k-1+off===c?'now':''}"><i></i>${n}</li>`).join('')+'</ol>'}
 function show(html){ov.innerHTML=html;ov.hidden=false;frameEl.classList.add('dim');trig=false;aimHeld=false;if(isTouch)$('taim').classList.remove('on');mDown=false;for(const k in keys)keys[k]=false;$('touch').hidden=true;$('hud').hidden=true}
 function hide(){ov.hidden=true;frameEl.classList.remove('dim');$('hud').hidden=false;$('touch').hidden=!isTouch}
 function showTitle(){
  G.state='title';build(G.city);P.pos.set(0,FL,8.6);P.yaw=0;P.pitch=.02;
- show(`<div class="card"><h2>New York has fallen</h2><p>German divisions came ashore on Long Island and Manhattan is lost. Take a second-floor window above your squad's sandbag line with a .50 cal sniper, an M1 Garand, a Thompson and a Colt. Hold each city, then fall back to the next: Hoboken, Trenton, Philadelphia, Baltimore and finally Washington.</p>${route(G.city,G.city)}<div class="row">${G.city>0?`<button class="go" data-a="brief">Continue at ${CITIES[G.city].name}</button><button data-a="new">New campaign</button>`:'<button class="go" data-a="new">Start campaign</button>'}</div>${best?`<p class="small">Best score ${best.toLocaleString()}</p>`:''}</div>`);
+ show(`<div class="card"><h2>New York has fallen</h2><p>German divisions came ashore on Long Island and Manhattan is lost. Take a second-floor window above your squad's sandbag line with a .50 cal sniper, an M1 Garand, a Thompson and a Colt. Hold each city, then fall back to the next: Hoboken, Trenton, Philadelphia, Baltimore and finally Washington.</p>${route(G.city,G.city)}<div class="row">${G.city>0?`<button class="go" data-a="brief">Continue at ${CITIES[G.city].name}</button><button data-a="new">New campaign</button>`:'<button class="go" data-a="new">Start campaign</button>'}${liberty?'<button data-a="liberty">Operation Liberty (bonus)</button>':''}</div>${liberty?'<p class="small">Operation Liberty unlocked: three bonus levels taking the East Coast back, from Wilmington to Manhattan.</p>':''}${best?`<p class="small">Best score ${best.toLocaleString()}</p>`:''}</div>`);
 }
 function showBrief(){
  const C=CITIES[G.city];G.state='brief';clearActors();build(G.city);P.pos.set(0,FL,8.6);P.yaw=0;P.pitch=.02;
- show(`<div class="card"><div class="st">City ${G.city+1} of ${CITIES.length}</div><h2>${C.name}, ${C.st}</h2>${route(G.city,G.city)}<p>${C.brief}</p><div class="intel"><span><b>${C.inf}</b>riflemen</span><span><b>${C.mg}</b>machine guns</span><span><b>${C.off}</b>officers</span><span><b>${C.tank}</b>Panzers</span><span><b>${7+2*G.perks.squad}</b>GIs with you</span></div><div class="row"><button class="go" data-a="deploy">Deploy</button></div>${isTouch?'':'<p class="small">Your mouse is captured once you deploy. Press Esc to pause.</p>'}</div>`);
+ show(`<div class="card"><div class="st">${G.city>=MAIN?'Operation Liberty · Bonus level '+(G.city-MAIN+1)+' of '+(CITIES.length-MAIN):'City '+(G.city+1)+' of '+MAIN}</div><h2>${C.name}, ${C.st}</h2>${route(G.city,G.city)}<p>${C.brief}</p><div class="intel"><span><b>${C.inf}</b>riflemen</span><span><b>${C.mg}</b>machine guns</span><span><b>${C.off}</b>officers</span><span><b>${C.tank}</b>Panzers</span><span><b>${7+2*G.perks.squad}</b>GIs with you</span></div><div class="row"><button class="go" data-a="deploy">Deploy</button></div>${isTouch?'':'<p class="small">Your mouse is captured once you deploy. Press Esc to pause.</p>'}</div>`);
 }
 function showPerks(){
  const pk=PERKS.slice().sort(()=>Math.random()-.5).slice(0,3);
- show(`<div class="card"><h2>${CITIES[G.city].name} held</h2><div class="intel"><span><b>${ckills}</b>kills</span><span><b>${cheads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>score</span></div><p>The enemy regroups. Command pulls your unit back to ${CITIES[G.city+1].name}. Choose one field upgrade.</p><div class="perks">${pk.map(p=>`<button data-a="perk" data-p="${p.id}"><b>${p.name}</b><span>${p.d}</span></button>`).join('')}</div></div>`);
+ show(`<div class="card"><h2>${CITIES[G.city].name} held</h2><div class="intel"><span><b>${ckills}</b>kills</span><span><b>${cheads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>score</span></div><p>${G.city+1===MAIN?'Operation Liberty begins. The Army goes on the offensive and your unit moves north to '+CITIES[MAIN].name+'.':G.city+1>MAIN?'The counteroffensive rolls north to '+CITIES[G.city+1].name+'.':'The enemy regroups. Command pulls your unit back to '+CITIES[G.city+1].name+'.'} Choose one field upgrade.</p><div class="perks">${pk.map(p=>`<button data-a="perk" data-p="${p.id}"><b>${p.name}</b><span>${p.d}</span></button>`).join('')}</div></div>`);
 }
 function lose(why){
  G.state='over';unlock();saveBest();
  setTimeout(()=>show(`<div class="card"><h2>The line broke at ${CITIES[G.city].name}</h2><p>${why==='overrun'?'The Germans overran the wire and took the trench.':'You were killed holding the line.'}</p><div class="intel"><span><b>${G.kills}</b>total kills</span><span><b>${G.heads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>score</span></div><div class="row"><button class="go" data-a="retry">Retry ${CITIES[G.city].name}</button><button data-a="new">New campaign</button></div></div>`),1400);
 }
 function showWin(){
+ saveBest();G.state='win';liberty=1;try{localStorage.setItem('efusa-liberty',1)}catch(e){}
+ show(`<div class="card"><h2>Washington held</h2>${route(MAIN-1,MAIN)}<p>The German advance stalls on the Potomac. From Hoboken to the Capitol, one sandbag line at a time, you and your squad bought the country the time it needed.</p><div class="intel"><span><b>${G.kills}</b>kills</span><span><b>${G.heads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>final score</span></div><p><b>Bonus unlocked: Operation Liberty.</b> Three optional levels taking the East Coast back, from Wilmington to Manhattan. They are harder than anything so far.</p><div class="row"><button class="go" data-a="bonus">Continue: Operation Liberty</button><button data-a="new">Fight again</button></div></div>`);
+}
+function showLiberty(){
  saveBest();G.state='win';
- show(`<div class="card"><h2>Washington held</h2>${route(5,5)}<p>The German advance stalls on the Potomac. From Hoboken to the Capitol, one sandbag line at a time, you and your squad bought the country the time it needed.</p><div class="intel"><span><b>${G.kills}</b>kills</span><span><b>${G.heads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>final score</span></div><div class="row"><button class="go" data-a="new">Fight again</button></div></div>`);
- G.city=0;
+ show(`<div class="card"><h2>New York is free</h2>${route(CITIES.length-1,CITIES.length)}<p>The last German counterattack breaks on Fifth Avenue. From Hoboken to the Capitol and back again, your sandbag line never broke. The flag goes back up over Manhattan.</p><div class="intel"><span><b>${G.kills}</b>kills</span><span><b>${G.heads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>final score</span></div><div class="row"><button class="go" data-a="new">New campaign</button><button data-a="liberty">Replay Operation Liberty</button></div></div>`);
 }
 function pause(){if(G.state!=='play')return;G.state='paused';unlock();show(`<div class="card"><h2>Paused</h2><p>${CITIES[G.city].name}, ${CITIES[G.city].st}</p><div class="row"><button class="go" data-a="resume">Resume</button><button data-a="retry">Restart city</button></div></div>`)}
 function resume(){G.state='play';hide();lock()}
 ov.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;audio();const a=b.dataset.a;
  if(a==='new'){G.city=0;G.score=0;G.kills=0;G.heads=0;G.perks={medic:0,mag:0,hands:0,nade:0,fo:0,steady:0,squad:0};G.hp=100;showBrief()}
  else if(a==='brief')showBrief();
+ else if(a==='bonus'){G.city=MAIN-1;showPerks()}
+ else if(a==='liberty'){G.city=MAIN;G.score=0;G.kills=0;G.heads=0;G.perks={medic:1,mag:1,hands:1,nade:1,fo:1,steady:1,squad:1};G.hp=maxHp();showBrief()}
  else if(a==='deploy')startCity();
  else if(a==='resume')resume();
  else if(a==='retry'){G.score=cityScore;G.kills=cityKills;G.heads=cityHeads;G.hp=maxHp();showBrief()}
