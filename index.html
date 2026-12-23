@@ -219,7 +219,7 @@ footer a{color:var(--ink)}
       <h2>Field orders</h2>
       <dl class="keys">
         <dt>Hold the wire</dt><dd>Germans who reach the barbed wire in front of your trench drain the line bar at the top. If it empties, the line breaks.</dd>
-        <dt>Climbers</dt><dd>Some German riflemen run to a building along the street, climb a ladder up the wall and snipe from an upper window. Look for the ladders. From Trenton on, Germans who reach the wire may slip through the gap in the sandbags and climb your rope into your room. You get a warning when one starts up the rope, so shoot him off it or be ready for close quarters.</dd>
+        <dt>Climbers</dt><dd>Some German riflemen run to a building along the street, climb a ladder up the wall and snipe from an upper window. Look for the ladders. Germans who reach the wire may slip through the gap in the sandbags and climb your rope into your room. You get a warning when one starts up the rope, so shoot him off it or be ready for close quarters.</dd>
         <dt>Shelling</dt><dd>Artillery from both sides falls at random on the middle of the street, sometimes one shell, sometimes a salvo. It kills Germans caught in the open (no points for you) but it can also hit your forward GIs.</dd>
         <dt>Your squad</dt><dd>GIs hold the sandbag line below your window, and two more fight from cover up the street. They return fire, and Germans and Panzers shoot back at them. When one falls, a reinforcement runs out of your building to take the spot, while reserves last.</dd>
         <dt>Tank riders</dt><dd>German infantry ride into battle on the back of their Panzers and jump off when the tank stops or gets hit.</dd>
@@ -709,6 +709,7 @@ function updClimb2(e,dt){const c=e.cl;c.t+=dt;let t=c.t,i=0;while(i<c.dur.length
   if(c.then==='win'){e.state='cover';e.wait=1e9;e.crouch=true;e.fireT=R(1,2);e.inWin=1;feed('German sniper in a window!',1)}
   else{e.state='room';e.inRoom=1;e.fireT=R(.6,1.2)}return false}
  e.g.position.lerpVectors(c.pts[i],c.pts[i+1],t/c.dur[i]);if(i===0)face(e.g,c.pts[1].x-e.g.position.x,c.pts[1].z-e.g.position.z);else e.g.rotation.y=c.then==='win'?(e.bld.s>0?-Math.PI/2:Math.PI/2):Math.PI;return true}
+function tryRope(e,ch){if(e.kind==='rifle'&&W.rope&&!e.ride&&Math.random()<ch&&enemies.filter(o=>o.roper&&!o.dead).length<2){e.roper=1;e.state='move';e.crouch=false;e.wps=[{x:R(-.6,.6),z:-7,pass:1},{x:R(-.6,.6),z:-3,pass:1},{x:W.rope.x+R(-.3,.3),z:7.0,rope:1}];if(Math.random()<.5)feedR('Germans are slipping through the sandbag line!');return true}return false}
 function dismount(e){const t=e.ride.t,g=e.g;e.ride=null;g.position.y=0;g.position.x=clamp(g.position.x+(g.position.x<t.g.position.x?-2.3:2.3),-11,11);
  e.wps=e.wps.filter(w=>w.z>g.position.z+3);if(!e.wps.length||!e.wps[e.wps.length-1].final)e.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1});e.state='move';e.crouch=false;e.fireT=R(.5,1.5)}
 let reserves=0,reinT=0;
@@ -851,7 +852,7 @@ function updEnemy(e,dt){
  if(e.state==='move'){
   const w=e.wps[0],dx=w.x-g.position.x,dz=w.z-g.position.z,d=Math.hypot(dx,dz);
   if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.bld){enterBld(e);return}if(w.pass)return;if(w.rope){if(W.rope)climbRope(e);else e.state='assault';return}
-   if(w.final&&e.kind==='rifle'&&G.city>=1&&W.rope&&Math.random()<.22+.04*G.city&&enemies.filter(o=>o.roper&&!o.dead).length<2){e.roper=1;e.wps=[{x:R(-.6,.6),z:-7,pass:1},{x:R(-.6,.6),z:-3,pass:1},{x:W.rope.x+R(-.3,.3),z:7.0,rope:1}];if(Math.random()<.5)feedR('Germans are slipping through the sandbag line!');return}
+   if(w.final&&tryRope(e,.35+.05*G.city))return;
    if(w.final)e.state='assault';else if(w.mg){e.state='mg';e.crouch=true}else{e.state='cover';e.crouch=true;e.wait=w.wait}}
   else{const s=Math.min(d,e.sp*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;resolve(g.position,.35,0);face(g,dx,dz);moving=true;
    e.stuck+=dt;if(e.stuck>1){if(Math.hypot(g.position.x-e.lx,g.position.z-e.lz)<.5)w.x=clamp(w.x+R(-4,4),-10.5,10.5);e.lx=g.position.x;e.lz=g.position.z;e.stuck=0}
@@ -866,7 +867,7 @@ function updEnemy(e,dt){
   const inside=P.zone!=='street'&&!veh,tx=inside?P.pos.x:e.g.position.x,tz=inside?P.pos.z:8.7,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);
   if(d>(inside?2.4:.3)&&!(e.fireT<.4&&inside)){const st=Math.min(d,2.6*dt);g.position.x+=dx/d*st;g.position.z+=dz/d*st;resolve(g.position,.35,FL);g.position.x=clamp(g.position.x,-13.3,13.3);g.position.z=clamp(g.position.z,8.6,15.3);g.position.y=FL;face(g,dx,dz);moving=true}
   e.crouch=false;if(e.fireT<=0){e.fireT=R(.9,1.7);const eye=g.position.clone().add(V(0,1.55,0)),pp=targetPoint({kind:'player'});const t=inside&&G.hp>0&&los(eye,pp)?{kind:'player',d:eye.distanceTo(pp)}:pickTarget(e);if(t){e.tgt=t;enemyShoot(e)}}else aimAt(e)
- }else if(e.state==='assault'){e.crouch=false;if(e.fireT<=0){e.fireT=R(1.3,2.3);const t=pickTarget(e);if(t){e.tgt=t;enemyShoot(e)}}else aimAt(e)}
+ }else if(e.state==='assault'){e.ropeT=(e.ropeT===undefined?R(4,8):e.ropeT)-dt;if(e.ropeT<=0){e.ropeT=R(5,9);if(tryRope(e,.3+.04*G.city))return}e.crouch=false;if(e.fireT<=0){e.fireT=R(1.3,2.3);const t=pickTarget(e);if(t){e.tgt=t;enemyShoot(e)}}else aimAt(e)}
  else if(e.state==='mg'){
   if(e.burst>0){e.crouch=false;e.bt-=dt;aimAt(e);if(e.bt<=0){e.burst--;e.bt=.1;enemyShoot(e)}}
   else{e.crouch=true;if(e.fireT<=0){e.fireT=R(2.4,3.8);const t=pickTarget(e);if(t){e.tgt=t;e.burst=7;e.bt=.25}}}
