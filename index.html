@@ -874,11 +874,25 @@ function updEnemy(e,dt){
  }
  if(moving){e.phase+=dt*e.sp*2.3;const s=Math.sin(e.phase)*.65;e.legL.rotation.x=s;e.legR.rotation.x=-s}else{e.legL.rotation.x*=.85;e.legR.rotation.x*=.85}
 }
+function tankFree(e,x,za,zb){
+ for(const c of covers)if(Math.abs(c.x-x)<c.w/2+2.3&&c.z+c.d/2>za&&c.z-c.d/2<zb)return false;
+ for(const t of enemies)if(t!==e&&t.kind==='tank'){const q=t.g.position;if(Math.abs(q.x-x)<4.2&&q.z+3.4>za&&q.z-3.4<zb)return false}
+ return true}
+function tankReach(e,p,x){const st=x>p.x?.5:-.5;for(let xi=p.x;Math.abs(xi-x)>.5;xi+=st)if(!tankFree(e,xi+st,p.z-3.1,p.z+3.3))return false;return true}
+function driveTank(e,dt,dz){const g=e.g,p=g.position;if(e.tx===undefined)e.tx=p.x;e.crushT=Math.max(0,(e.crushT||0)-dt);
+ const look=Math.min(12,Math.abs(dz)+3.4);
+ if(!e.crushT&&!tankFree(e,e.tx,p.z+1,p.z+look)){let best=null;for(let k=0;k<=19;k++){const x=-9.5+k;if((best===null||Math.abs(x-p.x)<Math.abs(best-p.x))&&tankFree(e,x,p.z-2,p.z+14)&&tankReach(e,p,x))best=x}if(best!==null)e.tx=best}
+ let vx=clamp((e.tx-p.x)*1.3,-2.2,2.2),vz=Math.min(Math.abs(dz),e.sp*dt)/dt*(1-.4*Math.min(1,Math.abs(vx)/2.2));
+ if(!e.crushT){if(!tankFree(e,p.x,p.z+3.3,p.z+3.4+vz*dt+.2))vz=0;if(vx&&!tankFree(e,p.x+Math.sign(vx)*.3,p.z-3.2,p.z+3.2))vx=0}
+ if(vz<.05&&Math.abs(vx)<.05){e.stuckT=(e.stuckT||0)+dt;if(e.stuckT>3){e.crushT=4;e.stuckT=0}}else e.stuckT=0;
+ p.x=clamp(p.x+vx*dt,-9.6,9.6);p.z+=vz*dt*Math.sign(dz);
+ const want=Math.abs(vx)>.15||vz>.3?Math.atan2(-vx,-vz*Math.sign(dz)):Math.PI,dy=((want-g.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;g.rotation.y+=clamp(dy,-dt*1.1,dt*1.1);
+ e.box.x0=p.x-1.8;e.box.x1=p.x+1.8}
 function updTank(e,dt){
  const g=e.g;e.flash=Math.max(0,e.flash-dt);e.fl.visible=e.flash>0;
  if(e.dead)return;
  if(e.state==='hold'&&e.stops&&e.stops.length){e.holdT-=dt;if(e.holdT<=0){e.wz=e.stops.shift();e.state='move';feed(e.stops.length?'Panzer pushing up the street!':'Panzer closing on the wire!',1);tone(70,1,.12,'sawtooth',50)}}
- if(e.state==='move'){const dz=e.wz-g.position.z;if(Math.abs(dz)<.3){e.state='hold';e.holdT=R(8,13)-G.city*.6}else{g.position.z+=Math.sign(dz)*Math.min(Math.abs(dz),e.sp*dt);e.exT=(e.exT||0)-dt;if(e.exT<=0){e.exT=.35;puff(g.position.clone().add(V(R(-.8,.8),1.4,-3.4)),0x2a2826,.7,1.6,1.4,V(R(-.3,.3),1.4,-1),.55)}}
+ if(e.state==='move'){const dz=e.wz-g.position.z;if(Math.abs(dz)<.3){e.state='hold';e.holdT=R(8,13)-G.city*.6}else{driveTank(e,dt,dz);e.exT=(e.exT||0)-dt;if(e.exT<=0){e.exT=.35;puff(g.position.clone().add(V(R(-.8,.8),1.4,-3.4)),0x2a2826,.7,1.6,1.4,V(R(-.3,.3),1.4,-1),.55)}}
   e.box.z0=g.position.z-3.2;e.box.z1=g.position.z+3.2;resolve(P.pos,.35,P.pos.y)}
  const want=Math.atan2(-(P.pos.x-g.position.x),-(P.pos.z-g.position.z))-g.rotation.y,d=((want-e.tur.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
  e.tur.rotation.y+=clamp(d,-dt*.6,dt*.6);if(e.mt)e.mt.rotation.y=e.tur.rotation.y;
