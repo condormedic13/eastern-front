@@ -223,7 +223,7 @@ footer a{color:var(--ink)}
         <dt>Shelling</dt><dd>Artillery from both sides falls at random on the middle of the street, sometimes one shell, sometimes a salvo. It kills Germans caught in the open (no points for you) but it can also hit your forward GIs.</dd>
         <dt>Your squad</dt><dd>GIs hold the sandbag line below your window, and two more fight from cover up the street. They return fire, and Germans and Panzers shoot back at them. When one falls, a reinforcement runs out of your building to take the spot, while reserves last.</dd>
         <dt>Tank riders</dt><dd>German infantry ride into battle on the back of their Panzers and jump off when the tank stops or gets hit.</dd>
-        <dt>Helicopters</dt><dd>From Philadelphia on, German helicopters hover over the street, rake it with machine guns and fire rockets. The .50 cal, rockets and the tank gun bring them down fast.</dd>
+        <dt>Helicopters</dt><dd>In every city, German helicopters fly over the street, rake it with machine guns and fire rockets. They swoop low to drop off squads of riflemen and make fast strafing runs at your line. The .50 cal, rockets and the tank gun bring them down fast.</dd>
         <dt>Machine guns</dt><dd>Dig in behind cover and fire long bursts. Take them out early.</dd>
         <dt>Panzers</dt><dd>Only the .50 cal, grenades, artillery, the B-2 and your tank's 75 mm hurt them. Their shells hit hard; crouch behind the wall.</dd>
         <dt>Ammo crate</dt><dd>Stand next to the crate at the back of your room to refill ammo and a grenade.</dd>
@@ -668,7 +668,7 @@ function makeQueue(C){
  const a=[];for(let k=0;k<C.inf;k++)a.push('rifle');for(let k=0;k<C.mg;k++)a.push('mg');for(let k=0;k<C.off;k++)a.push('officer');
  for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
  for(let k=0;k<C.tank;k++)a.splice(Math.floor(a.length*(.25+.55*k/Math.max(1,C.tank))),0,'tank');
- const hn=Math.min(5,Math.max(0,CITIES.indexOf(C)-1));for(let k=0;k<hn;k++)a.splice(Math.floor(a.length*(.35+.5*k/Math.max(1,hn))),0,'heli');
+ const hn=Math.min(5,Math.max(1,CITIES.indexOf(C)-1));for(let k=0;k<hn;k++)a.splice(Math.floor(a.length*(.35+.5*k/Math.max(1,hn))),0,'heli');
  return a;
 }
 function spawn(kind){
@@ -679,7 +679,7 @@ function spawn(kind){
   e.box=addBox(t.g.position.x,t.g.position.z,3.6,6.4,2.6);feed('Panzer driving into the street!',1);tone(90,1.2,.15,'sawtooth',60);
  }else if(kind==='heli'){
   const h=makeHeli(false);h.g.position.set(R(-6,6),30,-245);h.g.rotation.y=Math.PI;scene.add(h.g);
-  e={kind,g:h.g,hit:h.hit,rotor:h.rotor,trotor:h.trotor,mr:h.mr,mtr:h.mtr,mats:h.mats,fl:h.fl,hp:650+100*ci,max:650+100*ci,state:'in',hx:R(-7,7),hy:R(15,22),hz:R(-110,-60),moveT:R(7,11),fireT:3,burst:0,bt:0,rk:R(5,8),flash:0,dead:false,deadT:0,vy:0};
+  e={kind,g:h.g,hit:h.hit,rotor:h.rotor,trotor:h.trotor,mr:h.mr,mtr:h.mtr,mats:h.mats,fl:h.fl,hp:650+100*ci,max:650+100*ci,state:'in',hx:R(-7,7),hy:R(15,22),hz:R(-110,-60),moveT:R(7,11),fireT:3,burst:0,bt:0,rk:R(5,8),flash:0,dead:false,deadT:0,vy:0,mode:'hover',dropT:R(3,7),strT:R(16,22)};
   feed('Enemy helicopter inbound!',1);tone(30,1.5,.12,'sawtooth',26);
  }else{
   const s=makeSoldier(false,kind);s.g.position.set(R(-9.5,9.5),0,R(-218,-205));scene.add(s.g);
@@ -929,13 +929,24 @@ function heliTarget(e){
  const a=live[Math.floor(Math.random()*live.length)];if(a){const pt=a.g.position.clone().add(V(0,1,0));if(los(mz,pt))return{kind:'ally',a,d:mz.distanceTo(pt)}}
  return null;
 }
+function heliDrop(e){const g=e.g;feed('Helicopter dropping troops!',1);
+ for(let k=0;k<3;k++){spawn('rifle');const r=enemies[enemies.length-1];r.bld=null;r.g.position.set(clamp(g.position.x+R(-2.5,2.5),-10,10),0,g.position.z+R(-2,2));
+  const z=r.g.position.z,c=covers.filter(c=>c.z>z+6).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*2)).sort((a,b)=>a.z-b.z);
+  r.wps=c.map(c=>({x:c.x+R(-.4,.4)*c.w,z:c.z-c.d/2-.75,wait:R(2,4)}));r.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1});r.fireT=R(.5,1.5)}}
 function updHeli(e,dt){
  const g=e.g;e.rotor.rotation.y+=dt*(e.dead?6:28);e.trotor.rotation.x+=dt*40;if(e.mr)e.mr.rotation.z+=dt*(e.dead?6:28);if(e.mtr)e.mtr.rotation.x+=dt*40;e.flash=Math.max(0,e.flash-dt);e.fl.visible=e.flash>0;
  if(e.dead){e.deadT+=dt;if(!e.crashed){e.vy-=14*dt;g.position.y+=e.vy*dt;g.rotation.y+=dt*3.5;g.rotation.z+=dt*.4;if(Math.random()<.6)puff(g.position.clone(),0x2a2626,1,1.6,1.6,V(0,1,0),.7);
   if(g.position.y<=1){e.crashed=1;g.position.y=.8;explode(g.position.clone(),7,200,{allies:60,vis:8});W.emit.push({p:g.position.clone(),t:0,big:1,tank:1})}}return}
- const tx=e.hx,ty=e.hy+Math.sin(clock*1.3+e.hz)*.8,tz=e.hz,dx=tx-g.position.x,dy=ty-g.position.y,dz=tz-g.position.z,d=Math.hypot(dx,dy,dz),sp=e.state==='in'?20:9;
+ const bob=e.mode==='drop'?.15:.8,tx=e.hx,ty=e.hy+Math.sin(clock*1.3+e.hz)*bob,tz=e.hz,dx=tx-g.position.x,dy=ty-g.position.y,dz=tz-g.position.z,d=Math.hypot(dx,dy,dz),sp=e.state==='in'?20:e.mode==='strafe'?15:e.mode==='drop'?11:9;
  if(d>.3){const k=Math.min(d,sp*dt)/d;g.position.x+=dx*k;g.position.y+=dy*k;g.position.z+=dz*k}else if(e.state==='in')e.state='hover';
- e.moveT-=dt;if(e.moveT<=0){e.moveT=R(7,11);e.hx=R(-8,8);e.hy=R(13,24);e.hz=R(-120,-45)}
+ if(g.position.y<7&&Math.random()<dt*14)puff(V(g.position.x+R(-4,4),.3,g.position.z+R(-4,4)),0x8a7e6c,1.2,2.6,1,V(R(-3,3),.4,R(-3,3)),.4);
+ if(e.state!=='in'){
+  if(e.mode==='hover'){e.moveT-=dt;if(e.moveT<=0){e.moveT=R(7,11);e.hx=R(-8,8);e.hy=R(13,24);e.hz=R(-120,-45)}
+   e.dropT-=dt;e.strT-=dt;
+   if(!e.dropped&&e.dropT<=0){e.mode='drop';e.hx=R(-6,6);e.hz=R(-95,-62);e.hy=3.2;e.dropW=0;feed('Enemy helicopter coming in low!',1)}
+   else if(e.strT<=0){e.mode='strafe';e.hx=R(-7,7);e.hz=R(-32,-24);e.hy=R(8,11);e.fireT=Math.min(e.fireT,.4);feed('Helicopter strafing run!',1);tone(40,1,.12,'sawtooth',30)}}
+  else if(e.mode==='drop'){if(d<.8){e.dropW+=dt;if(e.dropW>1.2&&!e.dropped){e.dropped=1;heliDrop(e)}if(e.dropW>3.2){e.mode='hover';e.moveT=0}}}
+  else if(e.mode==='strafe'){if(e.fireT>1)e.fireT=R(.5,1);if(d<1.5){e.mode='hover';e.moveT=0;e.strT=R(18,26)}}}
  const px=P.pos.x-g.position.x,pz=P.pos.z-g.position.z;g.rotation.y=Math.atan2(-px,-pz);g.rotation.x=e.state==='in'?-.18:-.06;
  if(e.state==='in')return;
  e.fireT-=dt;e.rk-=dt;
