@@ -221,6 +221,7 @@ footer a{color:var(--ink)}
       <h2>Field orders</h2>
       <dl class="keys">
         <dt>Hold the wire</dt><dd>Germans who reach the barbed wire in front of your trench drain the line bar at the top. If it empties, the line breaks.</dd>
+        <dt>MG nests</dt><dd>Sandbagged German MG42 nests sit up the street. A gunner in one fires long, accurate bursts. Kill him and another German may run to take the gun, so hit the nest with grenades, artillery or the .50 cal.</dd>
         <dt>Climbers</dt><dd>Some German riflemen run to a building along the street, climb a ladder up the wall and snipe from an upper window. Look for the ladders. Germans who reach the wire may slip through the gap in the sandbags and climb your rope into your room. You get a warning when one starts up the rope, so shoot him off it or be ready for close quarters.</dd>
         <dt>Shelling</dt><dd>Artillery from both sides falls at random on the middle of the street, sometimes one shell, sometimes a salvo. It kills Germans caught in the open (no points for you) but it can also hit your forward GIs.</dd>
         <dt>Your squad</dt><dd>GIs hold the sandbag line below your window, and two more fight from cover up the street. They return fire, and Germans and Panzers shoot back at them. When one falls, a reinforcement runs out of your building to take the spot, while reserves last.</dd>
@@ -443,7 +444,8 @@ function build(i){
   for(const x of[-150,-100,160]){L(new T.BoxGeometry(3,100,3),x,50,zL+20);const a=L(new T.BoxGeometry(70,3,3),x-20,98,zL+20);a.rotation.z=.12}}
  else if(C.mark==='dc'){L(new T.BoxGeometry(260,40,70),0,20,zL);L(new T.CylinderGeometry(36,38,40,20),0,60,zL);L(new T.SphereGeometry(38,20,12,0,6.29,0,1.57),0,80,zL);L(new T.CylinderGeometry(6,6,18,10),0,125,zL);L(new T.SphereGeometry(4,8,6),0,136,zL);
   L(new T.CylinderGeometry(7,10.5,220,4),200,110,zL+40,Math.PI/4);L(new T.ConeGeometry(7,18,4),200,229,zL+40,Math.PI/4)}
- const types=['bags','hedge','car','rubble','crates'];const n=9+i*2;let tries=0;
+ W.nests=[];{const nn=Math.min(3,1+Math.floor(i/2));let t2=0;while(W.nests.length<nn&&t2++<60){const x=SR(-6.5,6.5),z=SR(-118,-68);if(W.nests.some(n=>Math.abs(n.z-z)<14))continue;buildNest(x,z)}}
+ const types=['bags','hedge','car','rubble','crates'];const n=9+i*2+W.nests.length;let tries=0;
  while(covers.length<n&&tries++<400){const x=SR(-9,9),z=SR(-178,-24);if(covers.some(c=>Math.hypot(c.x-x,(c.z-z)*.6)<7))continue;addCover(types[Math.floor(SR(0,5))],x,z)}
  const bm=ownMat({map:bagTex.clone()});bm.map.needsUpdate=true;bm.map.repeat.set(5,1);
  for(const [x0,x1] of[[-12,-1.6],[1.6,12]]){const w=x1-x0,b=new T.Mesh(new T.BoxGeometry(w,1.2,1),bm);b.geometry.userData.own=1;b.position.set((x0+x1)/2,.6,-5);world.add(b);addSolid(b,1);addBox((x0+x1)/2,-5,w,1,1.2)}
@@ -479,6 +481,17 @@ function decorate(){
  if(MD.bc&&MD.bc.length&&W.carSpots)for(const c of W.carSpots){if(c.done)continue;c.done=1;const pr=MD.bc[c.k%MD.bc.length],m=pr.g.clone();m.scale.setScalar(4.3/Math.max(pr.sz.z,pr.sz.x));if(pr.sz.x>pr.sz.z)m.rotation.y=Math.PI/2;if(c.flip)m.rotation.y+=Math.PI;c.g.add(m);for(const p of c.hide)p.visible=false}
  if(MD.rb&&MD.rb.length&&W.ruinSpots)W.ruinSpots.forEach((r,i)=>{if(r.done)return;r.done=1;const pr=MD.rb[(i*5+G.city)%MD.rb.length],m=pr.g.clone(),sc=Math.min(4.6,Math.min(r.w,r.d)/Math.max(pr.sz.x,pr.sz.z));m.scale.setScalar(sc);m.rotation.y=(i%4)*Math.PI/2;m.position.set(r.x,0,r.z);world.add(m);if(r.b)r.b.visible=false});
 }
+function buildNest(x,z){const g=new T.Group();g.position.set(x,0,z);world.add(g);const bmat=GEO('bagm',()=>new T.MeshLambertMaterial({map:bagTex})),dk=LAM(0x3c3d37),wd=LAM(0x3a3428);
+ addSolid(mesh(BOX(3.2,.95,.8),bmat,0,.475,.55,g),1);for(const sd of[-1,1]){const b=addSolid(mesh(BOX(.8,.8,2.2),bmat,sd*1.55,.4,-.35,g),1);b.rotation.y=sd*.12}
+ mesh(BOX(3.1,.18,.7),bmat,0,1.02,.55,g);
+ const yaw=new T.Group();yaw.position.set(0,1.12,.2);yaw.scale.setScalar(1.45);g.add(yaw);for(const [a,b] of[[-.35,.25],[.35,.25],[0,-.4]]){const l=mesh(BOX(.05,.7,.05),dk,a*.6,-.32,b*.6,yaw);l.rotation.set(b*.5,0,-a*.5)}
+ mesh(BOX(.16,.18,.85),dk,0,.06,.05,yaw);mesh(CYL(.045,.045,.75,8),dk,0,.08,.85,yaw).rotation.x=Math.PI/2;mesh(BOX(.07,.18,.07),dk,0,-.05,-.25,yaw);mesh(BOX(.12,.12,.3),wd,0,.03,-.48,yaw);
+ mesh(BOX(.22,.16,.12),LAM(0x4a4a3a),.18,0,.05,yaw);
+ const muz=new T.Object3D();muz.position.set(0,.08,1.25);yaw.add(muz);
+ const fl=new T.Sprite(GEO('nflm',()=>new T.SpriteMaterial({map:soft,color:0xffd27a,blending:T.AdditiveBlending,depthWrite:false})));fl.scale.set(.9,.9,.9);fl.position.copy(muz.position);fl.visible=false;yaw.add(fl);
+ addBox(x,z+.55,3.4,.9,.95);addBox(x-1.55,z-.35,.8,2.2,.8);addBox(x+1.55,z-.35,.8,2.2,.8);covers.push({x,z,w:3.4,d:2.6});
+ W.nests.push({x,z,g,yaw,muz,fl,gunner:null,claim:null})}
+function freeNest(){return W.nests&&W.nests.find(n=>!(n.gunner&&!n.gunner.dead)&&!(n.claim&&!n.claim.dead))}
 function addCover(type,x,z){
  const g=new T.Group();g.position.set(x,0,z);world.add(g);let w=2,d=1,h=1.2;
  if(type==='bags'){addSolid(mesh(BOX(3.2,1.15,.9),GEO('bagm',()=>new T.MeshLambertMaterial({map:bagTex})),0,.575,0,g),1);w=3.2;d=.9;h=1.15}
@@ -686,7 +699,8 @@ function spawn(kind){
  }else{
   const s=makeSoldier(false,kind);s.g.position.set(R(-9.5,9.5),0,R(-218,-205));scene.add(s.g);
   e=Object.assign(s,{kind,hp:kind==='officer'?120:kind==='mg'?130:100,sp:(kind==='officer'?3.9:R(3.1,3.7))+ci*.15,state:'move',fireT:R(2,4),flash:0,phase:R(0,6),dead:false,deadT:0,crouch:false,wps:[],stuck:0,lx:0,lz:0,popT:0,burst:0,bt:0});
-  if(kind==='mg'){const c=covers.filter(c=>c.z<-55&&c.z>-140);const t=c.length?c[Math.floor(Math.random()*c.length)]:{x:R(-7,7),z:R(-120,-70),w:1,d:1};e.wps=[{x:t.x+R(-.5,.5),z:t.z-t.d/2-.8,mg:1}]}
+  if(kind==='mg'&&freeNest()){const n=freeNest();n.claim=e;e.wps=[{x:n.x,z:n.z-1.05,nest:n}]}
+  else if(kind==='mg'){const c=covers.filter(c=>c.z<-55&&c.z>-140);const t=c.length?c[Math.floor(Math.random()*c.length)]:{x:R(-7,7),z:R(-120,-70),w:1,d:1};e.wps=[{x:t.x+R(-.5,.5),z:t.z-t.d/2-.8,mg:1}]}
   else{const c=covers.filter(c=>c.z>s.g.position.z+15).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*3)).sort((a,b)=>a.z-b.z);
    e.wps=c.map(c=>({x:c.x+R(-.4,.4)*c.w,z:c.z-c.d/2-.75,wait:R(3,6)-ci*.3}));e.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1});
    if(kind==='rifle'&&Math.random()<.13+.03*ci&&enemies.filter(o=>o.bld&&!o.dead).length<3){const b=bldSpot();if(b){e.bld=b;e.wps=[{x:b.s*12.4,z:b.z,bld:1}]}}}
@@ -828,6 +842,12 @@ function pickTarget(e){
 }
 function face(g,dx,dz){g.rotation.y=Math.atan2(-dx,-dz)}
 function aimAt(e){if(!e.tgt)return;const p=e.tgt.kind==='player'?P.pos:e.tgt.a.g.position;face(e.g,p.x-e.g.position.x,p.z-e.g.position.z)}
+function nestShoot(e){const n=e.nest,t=e.tgt;if(!t||(t.kind==='ally'&&t.a.dead)||(t.kind==='player'&&G.hp<=0))return;
+ n.g.updateMatrixWorld();const mz=n.muz.getWorldPosition(V()),pt=targetPoint(t),d=mz.distanceTo(pt);e.flash=.05;SND.enemy(clamp(1.3-mz.distanceTo(P.pos)/170,.15,1));
+ if(!los(mz,pt)){tracer(mz,pt.clone().add(V(R(-1,1),R(-.6,-.2),R(-1,1))),0xffa050);return}
+ let p=clamp(.5-d/260,.12,.4);if(t.kind==='player'){if(P.crouch)p*=.5;if(P.moving)p*=.75;if(mgOn)p*=.85}else p*=.6;
+ const h=Math.random()<p;tracer(mz,h?pt:pt.clone().add(V(R(-1.6,1.6),R(-.5,1),R(-1.6,1.6))),0xffb060);
+ if(h){const dmg=6+G.city;if(t.kind==='player')damagePlayer(dmg,n.g.position);else hurtAlly(t.a,dmg*1.4)}}
 function enemyShoot(e){
  const t=e.tgt;if(!t||(t.kind==='ally'&&t.a.dead)||(t.kind==='player'&&G.hp<=0))return;
  aimAt(e);e.g.updateMatrixWorld();const mz=e.g.localToWorld(e.muzzle.clone()),pt=targetPoint(t),d=mz.distanceTo(pt);
@@ -845,7 +865,7 @@ function updEnemy(e,dt){
  const g=e.g;
  if(e.kind==='tank')return updTank(e,dt);
  if(e.kind==='heli')return updHeli(e,dt);
- if(e.dead){e.deadT+=dt;g.rotation.x=Math.min(1,e.deadT/.45)*1.45;g.scale.y+=(1-g.scale.y)*.2;const fy=e.inRoom?FL:0;if(g.position.y>fy){e.vy=(e.vy||0)+20*dt;g.position.y=Math.max(fy,g.position.y-e.vy*dt);if(e.inWin)g.position.x+=(e.bld.s*12.6-g.position.x)*Math.min(1,dt*3)}return}
+ if(e.dead){if(e.nest&&e.nest.gunner===e){e.nest.gunner=null;e.nest.fl.visible=false;e.nest=null}e.deadT+=dt;g.rotation.x=Math.min(1,e.deadT/.45)*1.45;g.scale.y+=(1-g.scale.y)*.2;const fy=e.inRoom?FL:0;if(g.position.y>fy){e.vy=(e.vy||0)+20*dt;g.position.y=Math.max(fy,g.position.y-e.vy*dt);if(e.inWin)g.position.x+=(e.bld.s*12.6-g.position.x)*Math.min(1,dt*3)}return}
  e.flash=Math.max(0,e.flash-dt);e.fl.visible=e.flash>0;
  if(e.ride){const t=e.ride.t;if(t.dead||t.state==='hold'||e.hp<e.rhp)dismount(e);else{t.g.updateMatrixWorld();g.position.copy(t.g.localToWorld(e.ride.off.clone()));g.rotation.y=t.g.rotation.y;e.crouch=true;g.scale.y+=(.66-g.scale.y)*Math.min(1,dt*8);e.legL.rotation.x=e.legR.rotation.x=0;
   e.fireT-=dt;if(e.fireT<=0&&g.position.z>-170){e.fireT=R(3,5);const tg=pickTarget(e);if(tg&&tg.d<130){e.tgt=tg;enemyShoot(e)}}return}}
@@ -855,11 +875,12 @@ function updEnemy(e,dt){
  if(e.state==='climb'){moving=updClimb2(e,dt);if(moving){e.phase+=dt*7;const s=Math.sin(e.phase)*.6;e.legL.rotation.x=s;e.legR.rotation.x=-s}return}
  if(e.state==='move'){
   const w=e.wps[0],dx=w.x-g.position.x,dz=w.z-g.position.z,d=Math.hypot(dx,dz);
-  if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.bld){enterBld(e);return}if(w.pass)return;if(w.rope){if(W.rope)climbRope(e);else e.state='assault';return}
+  if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.nest){if(w.nest.gunner&&!w.nest.gunner.dead&&w.nest.gunner!==e){e.state='cover';e.crouch=true;e.wait=R(3,6);return}e.state='nest';e.nest=w.nest;w.nest.gunner=e;w.nest.claim=null;e.crouch=false;e.fireT=R(.8,1.6);e.burst=0;g.position.set(w.nest.x,0,w.nest.z-1.05);feed('German machine-gun nest opened fire!',1);return}if(w.bld){enterBld(e);return}if(w.pass)return;if(w.rope){if(W.rope)climbRope(e);else e.state='assault';return}
    if(w.final&&tryRope(e,.35+.05*G.city))return;
    if(w.final)e.state='assault';else if(w.mg){e.state='mg';e.crouch=true}else{e.state='cover';e.crouch=true;e.wait=w.wait}}
   else{const s=Math.min(d,e.sp*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;resolve(g.position,.35,0);face(g,dx,dz);moving=true;
    e.stuck+=dt;if(e.stuck>1){if(Math.hypot(g.position.x-e.lx,g.position.z-e.lz)<.5)w.x=clamp(w.x+R(-4,4),-10.5,10.5);e.lx=g.position.x;e.lz=g.position.z;e.stuck=0}
+   if(e.kind==='rifle'&&!e.roper&&!e.bld&&Math.random()<dt*.25){const n=freeNest();if(n&&Math.hypot(n.x-g.position.x,n.z-g.position.z)<22&&n.z-1.05>g.position.z-6){n.claim=e;e.wps=[{x:n.x,z:n.z-1.05,nest:n}];feedR('A German is running for the machine gun!')}}
    if(e.fireT<=0){e.fireT=R(2.5,5);if(g.position.z>-170){const t=pickTarget(e);if(t&&t.d<130&&Math.random()<.5){e.tgt=t;e.state='shoot';e.st=1.1;e.done=false}}}}
  }else if(e.state==='shoot'){e.st-=dt;aimAt(e);if(!e.done&&e.st<.55){e.done=true;enemyShoot(e)}if(e.st<=0)e.state='move'}
  else if(e.state==='cover'){
@@ -867,6 +888,11 @@ function updEnemy(e,dt){
   if(e.popT>0){e.popT-=dt;aimAt(e);if(!e.done&&e.popT<.5){e.done=true;enemyShoot(e)}if(e.popT<=0)e.crouch=true}
   else if(e.fireT<=0){e.fireT=R(2,3.6)*(1-.05*G.city);const t=pickTarget(e);if(t){e.tgt=t;e.crouch=false;e.popT=1.1;e.done=false}}
   if(e.wait<=0&&e.popT<=0){e.state='move';e.crouch=false}
+ }else if(e.state==='nest'){const n=e.nest;e.crouch=false;g.scale.y+=(.8-g.scale.y)*Math.min(1,dt*8);
+  if(e.tgt){const p=e.tgt.kind==='player'?P.pos:e.tgt.a.g.position;const want=Math.atan2(p.x-n.x,p.z-n.z),d=((want-n.yaw.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;n.yaw.rotation.y+=clamp(d,-dt*2,dt*2);n.yaw.rotation.y=clamp(n.yaw.rotation.y,-1.1,1.1);face(g,p.x-g.position.x,p.z-g.position.z)}
+  n.fl.visible=e.flash>0;
+  if(e.burst>0){e.bt-=dt;if(e.bt<=0){e.burst--;e.bt=.075;nestShoot(e)}}
+  else if(e.fireT<=0){e.fireT=R(1.6,2.8)-G.city*.1;const t=pickTarget(e);if(t){e.tgt=t;e.burst=12+Math.floor(G.city*1.5);e.bt=.35}}
  }else if(e.state==='room'){
   const inside=P.zone!=='street'&&!veh,tx=inside?P.pos.x:e.g.position.x,tz=inside?P.pos.z:8.7,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);
   if(d>(inside?2.4:.3)&&!(e.fireT<.4&&inside)){const st=Math.min(d,2.6*dt);g.position.x+=dx/d*st;g.position.z+=dz/d*st;resolve(g.position,.35,FL);g.position.x=clamp(g.position.x,-13.3,13.3);g.position.z=clamp(g.position.z,8.6,15.3);g.position.y=FL;face(g,dx,dz);moving=true}
