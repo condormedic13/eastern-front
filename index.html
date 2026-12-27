@@ -92,6 +92,7 @@ button.go:hover{background:#b82a20}
 #banner.on{opacity:1}
 #banner h3{font-size:clamp(30px,5vw,54px)}
 #feed{position:absolute;right:14px;top:46px;text-align:right;font-size:15px;font-weight:600}
+#tut{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:min(560px,86%);background:#0d0f0bdd;border:1px solid #c9b98a66;border-radius:6px;padding:10px 16px 12px;text-align:center;pointer-events:none}#tut .tk{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#c9b98a}#tut .tt{font-size:19px;font-weight:700;margin:4px 0 2px}#tut .td{font-size:15px;color:#e8e0c8}#tut .bar{height:4px;background:#ffffff22;border-radius:2px;margin-top:8px}#tut .bar i{display:block;height:100%;background:#c9b98a;border-radius:2px;transition:width .3s}#tut.ok{border-color:#9fd27a}#tut.ok .tt{color:#9fd27a}
 #hint{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);font-size:18px;background:#000a;padding:6px 14px;border-radius:4px;white-space:nowrap}
 #touch{position:absolute;inset:0;z-index:6;pointer-events:none}
 #stick{position:absolute;left:3%;bottom:6%;width:min(32vh,150px);height:min(32vh,150px);border-radius:50%;background:#fff1;border:2px solid #fff4;pointer-events:auto;touch-action:none}
@@ -156,6 +157,7 @@ footer a{color:var(--ink)}
         <div id="hrel"></div>
         <div id="hprompt"></div>
         <div id="hint" hidden></div>
+        <div id="tut" hidden></div>
         <div id="hbl"><div id="hhpt">Health 100</div><div id="hhpbar"><div id="hhp"></div></div></div>
         <div id="hbr"><div id="hwn"></div><div><span id="ham"></span> <span id="hrs"></span></div><div id="heq"></div></div>
       </div>
@@ -743,6 +745,7 @@ function kill(e,head,src){
  if(e.kind==='tank'){for(const m of e.mats){m.color.setHex(0x222220);m.emissive.setHex(0)}explode(e.g.position.clone().add(V(0,1.5,0)),5,0,{vis:7});e.tur.rotation.z=.25;e.tur.position.y+=.25;if(e.mt){e.mt.rotation.z=-.25;e.mt.position.y+=28}W.emit.push({p:e.g.position.clone().add(V(0,2.4,0)),t:0,big:1,tank:1})}
  if(e.kind==='heli'){for(const m of e.mats){m.color.setHex(0x2a2a2a);m.emissive.setHex(0)}puff(e.g.position.clone(),0xffb050,2,4,.4,V(),1,true);SND.boom(.8)}
  if(e.ride){const t=e.ride.t;e.ride=null;e.g.position.y=0;e.g.position.x+=e.g.position.x<t.g.position.x?-1.9:1.9}
+ if(e.dummy){feedR('Target down');return}
  if(src==='ally'){feedR('GI took out '+art(e)+ename(e));return}
  if(src==='stray'){feedR('Shellfire took out '+art(e)+ename(e));return}
  let pts={rifle:100,mg:200,officer:250,tank:1000,heli:800}[e.kind];if(head){pts+=50;G.heads++;cheads++}
@@ -848,6 +851,7 @@ function updEnemy(e,dt){
   e.fireT-=dt;if(e.fireT<=0&&g.position.z>-170){e.fireT=R(3,5);const tg=pickTarget(e);if(tg&&tg.d<130){e.tgt=tg;enemyShoot(e)}}return}}
  g.scale.y+=((e.crouch?(e.state==='mg'?.62:.66):1)-g.scale.y)*Math.min(1,dt*8);
  e.fireT-=dt;let moving=false;
+ if(e.state==='dummy')return;
  if(e.state==='climb'){moving=updClimb2(e,dt);if(moving){e.phase+=dt*7;const s=Math.sin(e.phase)*.6;e.legL.rotation.x=s;e.legR.rotation.x=-s}return}
  if(e.state==='move'){
   const w=e.wps[0],dx=w.x-g.position.x,dz=w.z-g.position.z,d=Math.hypot(dx,dz);
@@ -1259,9 +1263,10 @@ function update(dt){
  updSmoke(dt);
  for(const em of W.emit){em.t-=dt;if(em.t<=0){em.t=em.big?.35:.25;if(em.big)puff(em.p.clone().add(V(R(-2,2),0,R(-2,2))),0x0c0b0a,em.tank?1.8:6,em.tank?1.8:4,em.tank?4.5:9,V(R(.5,1.5),em.tank?2:4,0),.8);else{puff(em.p.clone().add(V(R(-.4,.4),1.4,R(-.6,.6))),0x0c0b0a,2,2.2,5,V(R(.2,.6),2.6,0),.75)}}}
  if(G.state!=='play'&&G.state!=='cleared')return;
+ if(G.training)updTut(dt);
  const alive=enemies.filter(e=>!e.dead).length,maxA=9+G.city*3;
  if(G.state==='play'&&queue.length){qT-=dt;if(qT<=0&&alive<maxA){const n=queue[0]==='tank'?1:Math.min(queue.length,1+Math.floor(Math.random()*3));for(let k=0;k<n;k++){if(k&&queue[0]==='tank')break;spawn(queue.shift())}qT=CITIES[G.city].gap*R(1.2,2.2)}}
- if(G.state==='play'){shellT-=dt;if(shellT<=0){strayShells();shellT=Math.max(2.5,R(4,9)-G.city*.5)}}
+ if(G.state==='play'&&!G.training){shellT-=dt;if(shellT<=0){strayShells();shellT=Math.max(2.5,R(4,9)-G.city*.5)}}
  for(const a of aq)if(clock>=a.at){a.done=1;if(a.stray)explode(a.p,7,220,{player:45,tank:220,allies:110,vis:8.5,src:'stray'});else explode(a.p,8,260,{player:60,tank:350,vis:9})}
  if(aq.length)aq=aq.filter(a=>!a.done);
  for(const n of nades){n.t+=dt;n.v.y-=12*dt;n.m.position.addScaledVector(n.v,dt);n.m.rotation.x+=dt*8;
@@ -1280,7 +1285,7 @@ function update(dt){
  const inZone=enemies.filter(e=>!e.dead&&e.kind!=='tank'&&e.kind!=='heli'&&!e.ride&&e.g.position.z>-16).length;
  if(G.state==='play'){overrun=inZone?Math.min(1,overrun+dt*inZone*.03):Math.max(0,overrun-dt*.015);
   if(G.hp<=0||overrun>=1){G.hp=Math.max(0,G.hp);lose(overrun>=1?'overrun':'killed');return}
-  if(!queue.length&&!enemies.some(e=>!e.dead)){G.state='cleared';clearT=3;G.score+=Math.round(G.hp)*10+allies.filter(a=>!a.dead).length*100;feed(CITIES[G.city].name+' held',1);saveBest()}}
+  if(!G.training&&!queue.length&&!enemies.some(e=>!e.dead)){G.state='cleared';clearT=3;G.score+=Math.round(G.hp)*10+allies.filter(a=>!a.dead).length*100;feed(CITIES[G.city].name+' held',1);saveBest()}}
  else{clearT-=dt;if(clearT<=0){G.state='between';unlock();G.city===MAIN-1?showWin():G.city>=CITIES.length-1?showLiberty():showPerks();return}}
  if(veh)updVeh(dt);else if(mgOn&&W.mg)updMG(dt);else updPlayer(dt);
 }
@@ -1372,7 +1377,7 @@ cv.addEventListener('mousedown',e=>{if(isTouch)return;audio();if(G.state!=='play
  if(!locked&&!lockFail){lock();if(!lockOk)return}
  mDown=true;if(e.button===0){trig=true;fire()}else if(e.button===2)aimHeld=true});
 addEventListener('mouseup',e=>{if(e.button===0)trig=false;if(e.button===2)aimHeld=false;mDown=false});
-addEventListener('mousemove',e=>{if(G.state!=='play'||isTouch)return;if(locked||(lockFail&&mDown))look(e.movementX||0,e.movementY||0)});
+addEventListener('mousemove',e=>{if(G.state!=='play'||isTouch)return;const mx=e.movementX||0,my=e.movementY||0;if(Math.abs(mx)>180||Math.abs(my)>180)return;if(locked||(lockFail&&mDown))look(mx,my)});
 cv.addEventListener('wheel',e=>{if(G.state==='play'&&!veh){e.preventDefault();setWeapon((cur+(e.deltaY>0?1:3))%4)}},{passive:false});
 addEventListener('keydown',e=>{
  if(G.state!=='play'&&G.state!=='cleared')return;
@@ -1418,7 +1423,7 @@ function show(html){ov.innerHTML=html;ov.hidden=false;frameEl.classList.add('dim
 function hide(){ov.hidden=true;frameEl.classList.remove('dim');$('hud').hidden=false;$('touch').hidden=!isTouch}
 function showTitle(){
  G.state='title';build(G.city);P.pos.set(0,FL,8.6);P.zone='room';climb=null;P.yaw=0;P.pitch=.02;
- show(`<div class="card"><h2>New York has fallen</h2><p>German divisions came ashore on Long Island and Manhattan is lost. Take a second-floor window above your squad's sandbag line with a .50 cal sniper, an M1 Garand, a Thompson and a Colt. Hold each city, then fall back to the next: Hoboken, Trenton, Philadelphia, Baltimore and finally Washington.</p>${route(G.city,G.city)}<div class="row">${G.city>0?`<button class="go" data-a="brief">Continue at ${CITIES[G.city].name}</button><button data-a="new">New campaign</button>`:'<button class="go" data-a="new">Start campaign</button>'}${liberty?'<button data-a="liberty">Operation Liberty (bonus)</button>':''}</div>${liberty?'<p class="small">Operation Liberty unlocked: three bonus levels taking the East Coast back, from Wilmington to Manhattan.</p>':''}${best?`<p class="small">Best score ${best.toLocaleString()}</p>`:''}</div>`);
+ show(`<div class="card"><h2>New York has fallen</h2><p>German divisions came ashore on Long Island and Manhattan is lost. Take a second-floor window above your squad's sandbag line with a .50 cal sniper, an M1 Garand, a Thompson and a Colt. Hold each city, then fall back to the next: Hoboken, Trenton, Philadelphia, Baltimore and finally Washington.</p>${route(G.city,G.city)}<div class="row">${G.city>0?`<button class="go" data-a="brief">Continue at ${CITIES[G.city].name}</button><button data-a="new">New campaign</button>`:'<button class="go" data-a="new">Start campaign</button>'}${liberty?'<button data-a="liberty">Operation Liberty (bonus)</button>':''}<button data-a="train">Boot camp</button></div>${liberty?'<p class="small">Operation Liberty unlocked: three bonus levels taking the East Coast back, from Wilmington to Manhattan.</p>':''}${best?`<p class="small">Best score ${best.toLocaleString()}</p>`:''}</div>`);
 }
 function showBrief(){
  const C=CITIES[G.city];G.state='brief';clearActors();build(G.city);P.pos.set(0,FL,8.6);P.zone='room';climb=null;P.yaw=0;P.pitch=.02;
@@ -1440,9 +1445,13 @@ function showLiberty(){
  saveBest();G.state='win';
  show(`<div class="card"><h2>New York is free</h2>${route(CITIES.length-1,CITIES.length)}<p>The last German counterattack breaks on Fifth Avenue. From Hoboken to the Capitol and back again, your sandbag line never broke. The flag goes back up over Manhattan.</p><div class="intel"><span><b>${G.kills}</b>kills</span><span><b>${G.heads}</b>headshots</span><span><b>${G.score.toLocaleString()}</b>final score</span></div><div class="row"><button class="go" data-a="new">New campaign</button><button data-a="liberty">Replay Operation Liberty</button></div></div>`);
 }
-function pause(){if(G.state!=='play')return;G.state='paused';unlock();show(`<div class="card"><h2>Paused</h2><p>${CITIES[G.city].name}, ${CITIES[G.city].st}</p><div class="row"><button class="go" data-a="resume">Resume</button><button data-a="retry">Restart city</button></div></div>`)}
+function pause(){if(G.state!=='play')return;G.state='paused';unlock();show(G.training?`<div class="card"><h2>Boot camp paused</h2><p>Step ${tut?tut.i+1:1} of ${TSTEPS.length}</p><div class="row"><button class="go" data-a="resume">Resume</button><button data-a="endtut">Leave boot camp</button></div></div>`:`<div class="card"><h2>Paused</h2><p>${CITIES[G.city].name}, ${CITIES[G.city].st}</p><div class="row"><button class="go" data-a="resume">Resume</button><button data-a="retry">Restart city</button></div></div>`)}
 function resume(){G.state='play';hide();lock()}
 ov.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;audio();const a=b.dataset.a;
+ if(a==='new'&&!trained&&!b.dataset.skip){show(`<div class="card"><h2>First time here?</h2><p>Boot camp walks you through every control in a few minutes: looking and moving, the scope, grenades and artillery, the M2 machine gun, the rope and the vehicles. Practice targets do not shoot back.</p><div class="row"><button class="go" data-a="train">Start boot camp</button><button data-a="new" data-skip="1">Skip to Hoboken</button></div></div>`);return}
+ if(a==='train'){startTraining();return}
+ if(a==='title'){showTitle();return}
+ if(a==='endtut'){endTraining(false);return}
  if(a==='new'){G.city=0;G.score=0;G.kills=0;G.heads=0;G.perks={medic:0,mag:0,hands:0,nade:0,fo:0,steady:0,squad:0};G.hp=100;showBrief()}
  else if(a==='brief')showBrief();
  else if(a==='bonus'){G.city=MAIN-1;showPerks()}
@@ -1465,6 +1474,45 @@ function startCity(){
  $('bannert').textContent=CITIES[G.city].name.toUpperCase();$('banner').classList.add('on');setTimeout(()=>$('banner').classList.remove('on'),2600);
  if(!isTouch)setTimeout(()=>{if(!locked&&G.state==='play')hint(lockFail?'Hold a mouse button and drag to look around':'Click the game to aim with the mouse')},800);
 }
+/* boot camp: guided onboarding */
+let tut=null,trained=0;try{trained=+localStorage.getItem('efusa-trained')||0}catch(e){}
+const TT=(k,m,t)=>isTouch?t:m;
+const TSTEPS=[
+ {t:'Look around',d:()=>TT(0,'Click the game to take the mouse, then move it to look left and right.','Drag on the right side of the screen to look around.'),init:s=>{s.y0=P.yaw;s.acc=0},ok:s=>{s.acc+=Math.abs(P.yaw-s.y0);s.y0=P.yaw;return s.acc>1.4}},
+ {t:'Move',d:()=>TT(0,'Walk around your room with W A S D. Hold E to sprint.','Use the stick on the left to walk around your room.'),init:s=>{s.p=P.pos.clone();s.acc=0},ok:s=>{s.acc+=Math.hypot(P.pos.x-s.p.x,P.pos.z-s.p.z);s.p.copy(P.pos);return s.acc>4}},
+ {t:'Take cover',d:()=>TT(0,'Press C to crouch below the window sill. Bullets cannot reach you down there.','Tap Crouch to drop below the window sill. Bullets cannot reach you down there.'),ok:()=>P.crouch},
+ {t:'Stand up',d:()=>TT(0,'Press C again to stand. Stand to shoot over the sill, crouch to heal.','Tap Crouch again to stand. Stand to shoot, crouch to heal.'),ok:()=>!P.crouch},
+ {t:'Scope in',d:()=>TT(0,'Face the street, take the .50 cal (press 1) and hold Shift or right-click to look through the scope.','Face the street and tap Aim to look through the .50 cal scope.'),ok:()=>cur===0&&ads>.9},
+ {t:'Take the shot',d:()=>TT(0,'Three practice targets stand up the street. While scoped, hold Space to steady your breath, then left-click to shoot one.','Three practice targets stand up the street. Line one up and tap Fire.'),init:s=>{tutTargets();s.k=tutKills()},ok:s=>tutKills()>s.k},
+ {t:'Reload',d:()=>TT(0,'Press R to reload. The .50 cal holds 5 rounds.','Tap Reload. The .50 cal holds 5 rounds.'),ok:()=>rel>0},
+ {t:'Switch weapons',d:()=>TT(0,'Press 1 to 4 or roll the mouse wheel. Take the Thompson (3) for close fighting.','Tap Swap until you have the Thompson.'),ok:()=>cur===2},
+ {t:'Spray',d:()=>TT(0,'Two targets just stepped out close to the wire. Hold the left mouse button to fire the Thompson full-auto and land a hit.','Two targets just stepped out close to the wire. Hold Fire to shoot the Thompson and land a hit.'),init:s=>{tutTargets(1);s.k=tutHits()},ok:s=>tutHits()>s.k},
+ {t:'Throw a grenade',d:()=>TT(0,'Press G to throw a grenade out of the window.','Tap Nade to throw a grenade out of the window.'),init:s=>{s.n=nadeN;nadeN=Math.max(nadeN,1)},ok:s=>nades.length>0||nadeN<s.n},
+ {t:'Call artillery',d:()=>TT(0,'Press F to call an artillery strike on the targets up the street.','Tap Arty to call an artillery strike on the targets up the street.'),init:s=>{tutTargets();artN=Math.max(artN,1);s.n=artN},ok:s=>artN<s.n},
+ {t:'Resupply',d:()=>'Walk to the wooden ammo crate at the back left of your room. It refills your ammo and a grenade.',ok:()=>Math.hypot(P.pos.x-W.crate.x,P.pos.z-W.crate.z)<2.2},
+ {t:'Man the .50 cal machine gun',d:()=>TT(0,'Walk to the M2 machine gun in the window left of your spawn and press X. Fire in bursts so the barrel does not overheat.','Walk to the M2 machine gun in the window left of your spawn and tap MG.'),ok:()=>mgOn},
+ {t:'Get off the gun',d:()=>TT(0,'Press X to step off the machine gun.','Tap MG to step off the machine gun.'),ok:()=>!mgOn},
+ {t:'Climb down the rope',d:()=>TT(0,'A rope hangs from the window right of your spawn. Walk up to it and press X to climb down to the street.','A rope hangs from the window right of your spawn. Walk up to it and tap MG to climb down.'),ok:()=>P.zone==='street'&&!climb},
+ {t:'Climb back up',d:()=>TT(0,'Walk back to the bottom of the rope and press X to climb up to your window.','Walk back to the bottom of the rope and tap MG to climb up.'),ok:()=>P.zone!=='street'&&!climb},
+ {t:'Call in a vehicle',d:()=>TT(0,'Press V for a tank, H for a helicopter or B to fly the B-2. Try one.','Tap Tank, Heli or B-2 to take a vehicle. Try one.'),ok:()=>!!veh},
+ {t:'Back to your window',d:()=>TT(0,'Press the same key again to return to your window.','Tap the same button again to return to your window.'),ok:()=>!veh}
+];
+function tutHits(){return enemies.filter(e=>e.dummy&&(e.dead||e.hp<100)).length}
+function tutKills(){return enemies.filter(e=>e.dummy&&e.dead).length}
+function tutTargets(near){if(!near&&enemies.filter(e=>e.dummy&&!e.dead).length>=2)return;for(const [x,z] of near?[[-2,-20],[3,-24]]:[[-4,-38],[3,-62],[-1,-90]]){spawn('rifle');const e=enemies[enemies.length-1];e.dummy=1;e.state='dummy';e.bld=null;e.wps=[];e.fireT=1e9;e.g.position.set(x,0,z);face(e.g,P.pos.x-x,P.pos.z-z)}}
+function startTraining(){G.training=1;G.city=0;G.score=0;G.kills=0;G.heads=0;G.perks={medic:0,mag:0,hands:0,nade:0,fo:0,steady:0,squad:0};G.hp=100;startCity();queue=[];for(const a of allies)a.fireT=1e9;
+ tut={i:-1,s:{},okT:0};nextTut();$('bannert').textContent='BOOT CAMP'}
+function nextTut(){tut.i++;tut.okT=0;tut.s={};const st=TSTEPS[tut.i],el=$('tut');el.classList.remove('ok');if(!st){endTraining(true);return}if(st.init)st.init(tut.s);
+ el.innerHTML=`<div class="tk">Boot camp · step ${tut.i+1} of ${TSTEPS.length}</div><div class="tt">${st.t}</div><div class="td">${st.d()}</div><div class="bar"><i style="width:${tut.i/TSTEPS.length*100}%"></i></div>`;el.hidden=false}
+function updTut(dt){if(!tut||G.state!=='play')return;const st=TSTEPS[tut.i];if(!st)return;
+ for(const e of enemies)if(e.dummy&&!e.dead){e.g.scale.y=1;e.legL.rotation.x=e.legR.rotation.x=0}
+ if(G.hp<60)G.hp=100;overrun=0;
+ $('tut').style.opacity=ads>.85||(veh&&veh.type==='b2')?.45:1;
+ if(tut.okT>0){tut.okT-=dt;if(tut.okT<=0)nextTut();return}
+ if(st.ok(tut.s)){tut.okT=1;const el=$('tut');el.classList.add('ok');el.querySelector('.tt').textContent='✓ '+st.t;el.querySelector('.bar i').style.width=((tut.i+1)/TSTEPS.length*100)+'%';tone(880,.12,.08,'sine',1320)}}
+function endTraining(done){const el=$('tut');el.hidden=true;tut=null;G.training=0;if(done){trained=1;try{localStorage.setItem('efusa-trained',1)}catch(e){}}
+ clearActors();G.score=0;G.kills=0;G.heads=0;G.hp=100;G.city=0;unlock();
+ if(done)show(`<div class="card"><h2>Boot camp complete</h2><p>You know the window, the guns, the M2, the rope and the vehicles. Remember: crouch below the sill to heal, keep the Germans off the wire, and watch for ladders, rope climbers and low helicopters.</p><div class="row"><button class="go" data-a="new">Start the campaign</button><button data-a="title">Back to the title</button></div></div>`);else showTitle()}
 function saveBest(){if(G.score>best){best=G.score;try{localStorage.setItem('efusa-best',best)}catch(e){}}}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)try{hot.snapshot(()=>({city:G.city,perks:G.perks,score:G.score,kills:G.kills,heads:G.heads,hp:G.hp}))}catch(e){}
