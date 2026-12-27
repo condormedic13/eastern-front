@@ -221,6 +221,7 @@ footer a{color:var(--ink)}
       <h2>Field orders</h2>
       <dl class="keys">
         <dt>Hold the wire</dt><dd>Germans who reach the barbed wire in front of your trench drain the line bar at the top. If it empties, the line breaks.</dd>
+        <dt>Mortars</dt><dd>German mortar teams set up far up the street, around 125 to 150 m out, and lob shells at your window and your GIs. You hear a thump and a falling whistle. The first shells land wide, but each one lands closer, so find the crouched team with the scope and take them out fast.</dd>
         <dt>MG nests</dt><dd>Sandbagged German MG42 nests sit up the street. A gunner in one fires long, accurate bursts. Kill him and another German may run to take the gun, so hit the nest with grenades, artillery or the .50 cal.</dd>
         <dt>Climbers</dt><dd>Some German riflemen run to a building along the street, climb a ladder up the wall and snipe from an upper window. Look for the ladders. Germans who reach the wire may slip through the gap in the sandbags and climb your rope into your room. You get a warning when one starts up the rope, so shoot him off it or be ready for close quarters.</dd>
         <dt>Shelling</dt><dd>Artillery from both sides falls at random on the middle of the street, sometimes one shell, sometimes a salvo. It kills Germans caught in the open (no points for you) but it can also hit your forward GIs.</dd>
@@ -683,6 +684,7 @@ function makeQueue(C){
  const a=[];for(let k=0;k<C.inf;k++)a.push('rifle');for(let k=0;k<C.mg;k++)a.push('mg');for(let k=0;k<C.off;k++)a.push('officer');
  for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
  for(let k=0;k<C.tank;k++)a.splice(Math.floor(a.length*(.25+.55*k/Math.max(1,C.tank))),0,'tank');
+ const mn=Math.min(4,1+Math.floor(CITIES.indexOf(C)/2));for(let k=0;k<mn;k++)a.splice(Math.floor(a.length*(.15+.6*k/Math.max(1,mn))),0,'mortar');
  const hn=Math.min(5,Math.max(1,CITIES.indexOf(C)-1));for(let k=0;k<hn;k++)a.splice(Math.floor(a.length*(.35+.5*k/Math.max(1,hn))),0,'heli');
  return a;
 }
@@ -699,7 +701,8 @@ function spawn(kind){
  }else{
   const s=makeSoldier(false,kind);s.g.position.set(R(-9.5,9.5),0,R(-218,-205));scene.add(s.g);
   e=Object.assign(s,{kind,hp:kind==='officer'?120:kind==='mg'?130:100,sp:(kind==='officer'?3.9:R(3.1,3.7))+ci*.15,state:'move',fireT:R(2,4),flash:0,phase:R(0,6),dead:false,deadT:0,crouch:false,wps:[],stuck:0,lx:0,lz:0,popT:0,burst:0,bt:0});
-  if(kind==='mg'&&freeNest()){const n=freeNest();n.claim=e;e.wps=[{x:n.x,z:n.z-1.05,nest:n}]}
+  if(kind==='mortar'){const tb=new T.Group(),dk=LAM(0x34352f);mesh(CYL(.06,.07,.95,8),dk,0,.47,0,tb);mesh(BOX(.4,.04,.4),dk,0,0,0,tb);const bp=mesh(BOX(.03,.5,.03),dk,0,.25,-.22,tb);bp.rotation.x=.5;tb.position.set(0,1.15,.28);tb.rotation.x=.35;s.g.add(tb);e.tube=tb;e.hp=90;e.wps=[{x:R(-8,8),z:R(-150,-124),mortar:1}]}
+  else if(kind==='mg'&&freeNest()){const n=freeNest();n.claim=e;e.wps=[{x:n.x,z:n.z-1.05,nest:n}]}
   else if(kind==='mg'){const c=covers.filter(c=>c.z<-55&&c.z>-140);const t=c.length?c[Math.floor(Math.random()*c.length)]:{x:R(-7,7),z:R(-120,-70),w:1,d:1};e.wps=[{x:t.x+R(-.5,.5),z:t.z-t.d/2-.8,mg:1}]}
   else{const c=covers.filter(c=>c.z>s.g.position.z+15).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*3)).sort((a,b)=>a.z-b.z);
    e.wps=c.map(c=>({x:c.x+R(-.4,.4)*c.w,z:c.z-c.d/2-.75,wait:R(3,6)-ci*.3}));e.wps.push({x:R(-10,10),z:R(-15,-13.6),final:1});
@@ -744,7 +747,7 @@ function spawnAllies(){
 function feed(t,big){const d=document.createElement('div');d.className='pop'+(big?' big':'');d.textContent=t;$('pops').appendChild(d);setTimeout(()=>d.remove(),1400)}
 function feedR(t,bad){const f=$('feed'),d=document.createElement('div');d.textContent=t;d.style.color=bad?'#ff8a7a':'#fff';f.prepend(d);setTimeout(()=>d.remove(),4000);while(f.children.length>5)f.lastChild.remove()}
 function hitmark(k){const h=$('hitm');h.className=k?'k':'';h.style.opacity=1;hitmT=.15}
-const art=e=>e.kind==='officer'?'an ':'a ',ename=e=>({rifle:'rifleman',mg:'machine gunner',officer:'officer',tank:'Panzer',heli:'helicopter'}[e.kind]);
+const art=e=>e.kind==='officer'?'an ':'a ',ename=e=>({rifle:'rifleman',mg:'machine gunner',officer:'officer',tank:'Panzer',heli:'helicopter',mortar:'mortar man'}[e.kind]);
 function hurtEnemy(e,dmg,head,src){
  if(e.dead)return false;
  if(e.kind==='tank'){dmg=src===0?160:(src==='boom'||src==='stray')?dmg:src==='ally'?1:src==='m2'?6:3}else if(e.kind==='heli'){dmg=src===0?240:src==='m2'?dmg*.8:(src==='boom'||src==='stray')?dmg:src==='ally'?dmg*.15:src==='veh'?dmg:dmg*.6}else if(head)dmg*=2.5;
@@ -762,7 +765,7 @@ function kill(e,head,src){
  if(e.dummy){feedR('Target down');return}
  if(src==='ally'){feedR('GI took out '+art(e)+ename(e));return}
  if(src==='stray'){feedR('Shellfire took out '+art(e)+ename(e));return}
- let pts={rifle:100,mg:200,officer:250,tank:1000,heli:800}[e.kind];if(head){pts+=50;G.heads++;cheads++}
+ let pts={rifle:100,mg:200,officer:250,tank:1000,heli:800,mortar:300}[e.kind];if(head){pts+=50;G.heads++;cheads++}
  G.score+=pts;G.kills++;ckills++;
  const d=document.createElement('div');d.className='pop'+(head?' h':'');d.textContent=(head?'Headshot +':'+')+pts;$('pops').appendChild(d);setTimeout(()=>d.remove(),1400);
  feedR('You killed '+art(e)+ename(e)+(head?' (headshot)':''));
@@ -842,6 +845,13 @@ function pickTarget(e){
 }
 function face(g,dx,dz){g.rotation.y=Math.atan2(-dx,-dz)}
 function aimAt(e){if(!e.tgt)return;const p=e.tgt.kind==='player'?P.pos:e.tgt.a.g.position;face(e.g,p.x-e.g.position.x,p.z-e.g.position.z)}
+function fireMortar(e){const al=allies.filter(a=>!a.dead);let t=null;if(G.hp>0&&(Math.random()<.5||!al.length))t={kind:'player'};else if(al.length)t={kind:'ally',a:al[Math.floor(Math.random()*al.length)]};if(!t)return;if(!e.errs)e.errs={player:e.err,ally:e.err};e.g.updateMatrixWorld();const mz=e.tube.localToWorld(V(0,.95,0));
+ SND.boom(clamp(.5-mz.distanceTo(P.pos)/400,.08,.3));puff(mz.clone(),0xd8d0c0,.4,1.4,1.3,V(0,2,0),.7);puff(mz.clone(),0xffc070,.2,.6,.12,V(),1,true);
+ let aim;if(t.kind==='player'){aim=P.zone==='room'?V(P.pos.x,FL+.9,7.75):P.pos.clone()}else aim=t.a.g.position.clone();
+ const a=R(0,Math.PI*2),r=e.errs[t.kind]*Math.sqrt(Math.random()),p=aim.clone().add(V(Math.cos(a)*r,0,Math.sin(a)*r*1.4));
+ if(r>2.2||p.z>7.4){p.y=0;p.z=Math.min(p.z,7.3)}p.x=clamp(p.x,-12,12);
+ e.errs[t.kind]=Math.max(2.5,e.errs[t.kind]*.72);const fl=3.2;aq.push({at:clock+fl,mo:1,p});
+ if(!e.warned){e.warned=1;feedR('Incoming mortar!',1)}tone(R(1500,1800),fl-.2,.045,'sine',R(300,380),.15)}
 function nestShoot(e){const n=e.nest,t=e.tgt;if(!t||(t.kind==='ally'&&t.a.dead)||(t.kind==='player'&&G.hp<=0))return;
  n.g.updateMatrixWorld();const mz=n.muz.getWorldPosition(V()),pt=targetPoint(t),d=mz.distanceTo(pt);e.flash=.05;SND.enemy(clamp(1.3-mz.distanceTo(P.pos)/170,.15,1));
  if(!los(mz,pt)){tracer(mz,pt.clone().add(V(R(-1,1),R(-.6,-.2),R(-1,1))),0xffa050);return}
@@ -875,7 +885,7 @@ function updEnemy(e,dt){
  if(e.state==='climb'){moving=updClimb2(e,dt);if(moving){e.phase+=dt*7;const s=Math.sin(e.phase)*.6;e.legL.rotation.x=s;e.legR.rotation.x=-s}return}
  if(e.state==='move'){
   const w=e.wps[0],dx=w.x-g.position.x,dz=w.z-g.position.z,d=Math.hypot(dx,dz);
-  if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.nest){if(w.nest.gunner&&!w.nest.gunner.dead&&w.nest.gunner!==e){e.state='cover';e.crouch=true;e.wait=R(3,6);return}e.state='nest';e.nest=w.nest;w.nest.gunner=e;w.nest.claim=null;e.crouch=false;e.fireT=R(.8,1.6);e.burst=0;g.position.set(w.nest.x,0,w.nest.z-1.05);feed('German machine-gun nest opened fire!',1);return}if(w.bld){enterBld(e);return}if(w.pass)return;if(w.rope){if(W.rope)climbRope(e);else e.state='assault';return}
+  if(d<.5){e.wps.shift();e.fireT=R(.6,1.5);if(w.mortar){e.state='mortar';e.crouch=true;e.tube.position.set(.15,.02,-.75);e.tube.rotation.set(-.45,0,0);e.fireT=R(3,5);e.err=R(10,14);feed('German mortar team setting up!',1);return}if(w.nest){if(w.nest.gunner&&!w.nest.gunner.dead&&w.nest.gunner!==e){e.state='cover';e.crouch=true;e.wait=R(3,6);return}e.state='nest';e.nest=w.nest;w.nest.gunner=e;w.nest.claim=null;e.crouch=false;e.fireT=R(.8,1.6);e.burst=0;g.position.set(w.nest.x,0,w.nest.z-1.05);feed('German machine-gun nest opened fire!',1);return}if(w.bld){enterBld(e);return}if(w.pass)return;if(w.rope){if(W.rope)climbRope(e);else e.state='assault';return}
    if(w.final&&tryRope(e,.35+.05*G.city))return;
    if(w.final)e.state='assault';else if(w.mg){e.state='mg';e.crouch=true}else{e.state='cover';e.crouch=true;e.wait=w.wait}}
   else{const s=Math.min(d,e.sp*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;resolve(g.position,.35,0);face(g,dx,dz);moving=true;
@@ -888,6 +898,8 @@ function updEnemy(e,dt){
   if(e.popT>0){e.popT-=dt;aimAt(e);if(!e.done&&e.popT<.5){e.done=true;enemyShoot(e)}if(e.popT<=0)e.crouch=true}
   else if(e.fireT<=0){e.fireT=R(2,3.6)*(1-.05*G.city);const t=pickTarget(e);if(t){e.tgt=t;e.crouch=false;e.popT=1.1;e.done=false}}
   if(e.wait<=0&&e.popT<=0){e.state='move';e.crouch=false}
+ }else if(e.state==='mortar'){e.crouch=true;face(g,-g.position.x*.2,1);
+  if(e.fireT<=0){e.fireT=R(5.5,8.5)-G.city*.35;fireMortar(e)}
  }else if(e.state==='nest'){const n=e.nest;e.crouch=false;g.scale.y+=(.8-g.scale.y)*Math.min(1,dt*8);
   if(e.tgt){const p=e.tgt.kind==='player'?P.pos:e.tgt.a.g.position;const want=Math.atan2(p.x-n.x,p.z-n.z),d=((want-n.yaw.rotation.y)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;n.yaw.rotation.y+=clamp(d,-dt*2,dt*2);n.yaw.rotation.y=clamp(n.yaw.rotation.y,-1.1,1.1);face(g,p.x-g.position.x,p.z-g.position.z)}
   n.fl.visible=e.flash>0;
@@ -1293,7 +1305,7 @@ function update(dt){
  const alive=enemies.filter(e=>!e.dead).length,maxA=9+G.city*3;
  if(G.state==='play'&&queue.length){qT-=dt;if(qT<=0&&alive<maxA){const n=queue[0]==='tank'?1:Math.min(queue.length,1+Math.floor(Math.random()*3));for(let k=0;k<n;k++){if(k&&queue[0]==='tank')break;spawn(queue.shift())}qT=CITIES[G.city].gap*R(1.2,2.2)}}
  if(G.state==='play'&&!G.training){shellT-=dt;if(shellT<=0){strayShells();shellT=Math.max(2.5,R(4,9)-G.city*.5)}}
- for(const a of aq)if(clock>=a.at){a.done=1;if(a.stray)explode(a.p,7,220,{player:45,tank:220,allies:110,vis:8.5,src:'stray'});else explode(a.p,8,260,{player:60,tank:350,vis:9})}
+ for(const a of aq)if(clock>=a.at){a.done=1;if(a.mo)explode(a.p,6,0,{player:34+G.city*3,allies:95,vis:6.5});else if(a.stray)explode(a.p,7,220,{player:45,tank:220,allies:110,vis:8.5,src:'stray'});else explode(a.p,8,260,{player:60,tank:350,vis:9})}
  if(aq.length)aq=aq.filter(a=>!a.done);
  for(const n of nades){n.t+=dt;n.v.y-=12*dt;n.m.position.addScaledVector(n.v,dt);n.m.rotation.x+=dt*8;
   const fy=Math.abs(n.m.position.x)<14&&n.m.position.z>8.18&&n.m.position.z<16?FL:0;if(n.m.position.y<fy+.08){n.m.position.y=fy+.08;n.v.y*=-.35;n.v.x*=.6;n.v.z*=.6}
